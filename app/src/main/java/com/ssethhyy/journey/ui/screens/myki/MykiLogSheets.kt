@@ -6,6 +6,8 @@
  * let the user change the zone or amount, and deduct it from the chosen myki (the default one to start).
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.ssethhyy.journey.ui.screens.myki
 
 import com.ssethhyy.journey.ui.components.hapticSelect
@@ -174,7 +176,7 @@ fun TripFareSection(
     if (resolved == null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (resolving) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(28.dp))
                 Spacer(Modifier.width(12.dp))
                 Text("Checking fare zones…", style = MaterialTheme.typography.bodyMedium)
             } else {
@@ -187,7 +189,7 @@ fun TripFareSection(
     val quote by produceState<FareQuote?>(null, card, trip) { value = manager.quote(card, trip) }
     val q = quote
     if (q == null) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(28.dp))
         return
     }
 
@@ -300,7 +302,7 @@ fun LogJourneySheet(journey: Journey, onDismiss: () -> Unit) {
         val list = cards
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                list == null -> CircularProgressIndicator(Modifier.size(24.dp))
+                list == null -> androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(36.dp))
                 list.isEmpty() -> NoMykiNotice(onDismiss)
                 else -> {
                     val card = list.firstOrNull { it.id == selectedId } ?: list.first()

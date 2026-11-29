@@ -448,7 +448,7 @@ fun LiveStatusRow(updatedAt: Instant?, refreshing: Boolean, onRefresh: () -> Uni
             modifier = Modifier.weight(1f),
         )
         if (refreshing) {
-            androidx.compose.material3.LoadingIndicator(Modifier.size(32.dp))
+            androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(36.dp))
         } else {
             HapticIconButton(com.ssethhyy.journey.ui.components.Sym.Refresh, "Refresh journeys", onClick = onRefresh, tint = MaterialTheme.colorScheme.primary)
         }

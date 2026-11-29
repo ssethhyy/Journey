@@ -4,6 +4,8 @@
  * Description: Stopping pattern for a single run with live times and vehicle info.
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.ssethhyy.journey.ui.screens.trip
 
 import com.ssethhyy.journey.utils.HapticUtil
@@ -291,6 +293,13 @@ fun TripScreen(key: TripKey) {
                             vm.load(userInitiated = true)
                         },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        indicator = {
+                            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(
+                                state = pullState,
+                                isRefreshing = refreshing,
+                                modifier = Modifier.align(Alignment.TopCenter),
+                            )
+                        },
                     ) {
                         LazyColumn(
                             state = listState,

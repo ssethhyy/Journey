@@ -7,6 +7,8 @@
  * Scaffold's top padding is exactly the space content needs to leave clear at rest.
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.ssethhyy.journey.ui.components
 
 import androidx.compose.foundation.layout.navigationBars
@@ -275,7 +277,7 @@ fun FloatingPullToRefreshBox(
         modifier = modifier,
         state = state,
         indicator = {
-            PullToRefreshDefaults.Indicator(
+            PullToRefreshDefaults.LoadingIndicator(
                 state = state,
                 isRefreshing = isRefreshing,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset),

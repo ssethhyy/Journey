@@ -364,7 +364,7 @@ fun LoadingState(modifier: Modifier = Modifier, label: String? = null) {
             .padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LoadingIndicator(modifier = Modifier.size(56.dp))
+        androidx.compose.material3.ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
         if (label != null) {
             Spacer(Modifier.height(12.dp))
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -637,7 +637,7 @@ fun MapOverlayButton(icon: ImageVector, contentDescription: String, onClick: () 
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (loading) {
-                androidx.compose.material3.LoadingIndicator(Modifier.size(32.dp).semantics { this.contentDescription = "Finding your location" })
+                androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(32.dp).semantics { this.contentDescription = "Finding your location" })
             } else {
                 Icon(icon, contentDescription = contentDescription)
             }
@@ -664,7 +664,7 @@ fun MapControlPill(icon: ImageVector, label: String, onClick: () -> Unit, modifi
         Row(Modifier.padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (loading) {
-                    androidx.compose.material3.LoadingIndicator(Modifier.size(22.dp).semantics { this.contentDescription = "Working" })
+                    androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(24.dp).semantics { this.contentDescription = "Working" })
                 } else {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 }

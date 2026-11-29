@@ -95,6 +95,9 @@ All notable changes to Journey are documented here. The format follows
   that stop, and undo puts back exactly the one you removed.
 
 ### Changed
+- **Loading looks the same everywhere: the Material 3 Expressive loading indicator.** Pull to refresh, the refresh
+  buttons and every loading screen now show the morphing shape inside a circle, instead of the older circular
+  spinners and the pull-to-refresh arrow.
 - **Live vehicle positions come from Transport Victoria's GTFS Realtime feed** when an Open Data key is set, instead
   of the PTV API alone. The feed updates often and says when each position was recorded, so the map's estimates and
   smooth movement work from a known time. The feed's position is always used while it's live (under five minutes old);

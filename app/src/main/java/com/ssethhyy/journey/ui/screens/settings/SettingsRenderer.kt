@@ -296,7 +296,7 @@ internal fun PtvCredentialsSetting(scope: SettingsScope) {
             }) { Text("Save") }
             FilledTonalButton(onClick = { scope.vm.testConnection(devId, apiKey) }, enabled = connection != ConnectionTest.Running) { Text("Test connection") }
             when (connection) {
-                ConnectionTest.Running -> LoadingIndicator(Modifier.size(32.dp))
+                ConnectionTest.Running -> androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(36.dp))
                 ConnectionTest.Success -> Text("Connected ✓", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 else -> Unit
             }

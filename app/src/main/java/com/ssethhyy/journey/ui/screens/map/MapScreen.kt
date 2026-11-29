@@ -766,7 +766,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     text = state.error?.message ?: "Couldn't load stops",
                     onClick = vm::retry,
                 )
-                state.loading -> StatusPill(icon = { LoadingIndicator(Modifier.size(20.dp)) }, text = "Loading stops")
+                state.loading -> StatusPill(icon = { androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(24.dp)) }, text = "Loading stops")
             }
         }
 

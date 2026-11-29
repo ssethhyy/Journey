@@ -165,7 +165,7 @@ private fun FavouritePickerSheet(request: FavouritePickerRequest, onDismiss: () 
         val list = (choices as? LoadState.Success)?.data
         when {
             choices is LoadState.Loading -> Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.Center) {
-                LoadingIndicator(Modifier.size(40.dp))
+                androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(48.dp))
             }
             choices is LoadState.Error -> Text(
                 "Couldn't load this stop's lines. You can still add every departure.",

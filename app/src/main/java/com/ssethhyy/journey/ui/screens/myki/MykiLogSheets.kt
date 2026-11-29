@@ -13,6 +13,7 @@ package com.ssethhyy.journey.ui.screens.myki
 import com.ssethhyy.journey.ui.components.hapticSelect
 import com.ssethhyy.journey.ui.components.hapticConfirm
 import android.widget.Toast
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -298,31 +299,42 @@ fun LogJourneySheet(journey: Journey, onDismiss: () -> Unit) {
     val title = if (transit.isEmpty()) "Journey" else "${transit.first().fromName} to ${transit.last().toName}"
     val detail = transit.joinToString(" · ") { it.label }
 
+    var ripple by remember { mutableIntStateOf(0) }
+    val rippleScope = rememberCoroutineScope()
+    val loggedThenClose: () -> Unit = {
+        ripple++
+        rippleScope.launch {
+            delay(900)
+            onDismiss()
+        }
+    }
     StandardBottomSheet(onDismissRequest = onDismiss, scrollable = true, title = "Log trip") {
-        val list = cards
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when {
-                list == null -> androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(36.dp))
-                list.isEmpty() -> NoMykiNotice(onDismiss)
-                else -> {
-                    val card = list.firstOrNull { it.id == selectedId } ?: list.first()
-                    MykiPicker(list, card.id, onSelect = { selectedId = it })
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            transit.forEach { leg ->
-                                Text("${leg.label}: ${leg.fromName} → ${leg.toName}", style = MaterialTheme.typography.bodyMedium)
+        com.ssethhyy.journey.ui.components.LiquidRipple(ripple) {
+            val list = cards
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    list == null -> androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(36.dp))
+                    list.isEmpty() -> NoMykiNotice(onDismiss)
+                    else -> {
+                        val card = list.firstOrNull { it.id == selectedId } ?: list.first()
+                        MykiPicker(list, card.id, onSelect = { selectedId = it })
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                transit.forEach { leg ->
+                                    Text("${leg.label}: ${leg.fromName} → ${leg.toName}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Text(
+                                    "${TimeFormatter.clock(journey.start)} – ${TimeFormatter.clock(journey.end)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            Text(
-                                "${TimeFormatter.clock(journey.start)} – ${TimeFormatter.clock(journey.end)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
+                        TripFareSection(card, resolved, resolving, title, detail, onLogged = loggedThenClose)
                     }
-                    TripFareSection(card, resolved, resolving, title, detail, onLogged = onDismiss)
                 }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -359,103 +371,114 @@ fun LogManualTripSheet(card: MykiCard, onDismiss: () -> Unit) {
         value = if (a != null && b != null) container.mykiManager.tripFor(mode, a, b, startMillis) else null
     }
 
+    var ripple by remember { mutableIntStateOf(0) }
+    val rippleScope = rememberCoroutineScope()
+    val loggedThenClose: () -> Unit = {
+        ripple++
+        rippleScope.launch {
+            delay(900)
+            onDismiss()
+        }
+    }
     StandardBottomSheet(onDismissRequest = onDismiss, scrollable = true, title = "Log a trip") {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val choosing = picking
-            if (choosing != null) {
-                StopSearch(
-                    mode = mode,
-                    title = if (choosing) "From which stop?" else "To which stop?",
-                    onPick = { stop ->
-                        if (choosing) from = stop else to = stop
-                        picking = null
-                    },
-                    onBack = { picking = null },
-                )
-            } else {
-                MykiPicker(cards.ifEmpty { listOf(card) }, active.id, onSelect = { selectedId = it })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = kind == LogKind.TRIP, onClick = hapticSelect { kind = LogKind.TRIP }, label = { Text("Trip fare") }, leadingIcon = { Icon(Sym.Route, null, Modifier.size(18.dp)) })
-                    FilterChip(selected = kind == LogKind.CUSTOM, onClick = hapticSelect { kind = LogKind.CUSTOM }, label = { Text("Custom amount") }, leadingIcon = { Icon(Sym.Toll, null, Modifier.size(18.dp)) })
-                }
-                if (kind == LogKind.TRIP) {
+        com.ssethhyy.journey.ui.components.LiquidRipple(ripple) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val choosing = picking
+                if (choosing != null) {
+                    StopSearch(
+                        mode = mode,
+                        title = if (choosing) "From which stop?" else "To which stop?",
+                        onPick = { stop ->
+                            if (choosing) from = stop else to = stop
+                            picking = null
+                        },
+                        onBack = { picking = null },
+                    )
+                } else {
+                    MykiPicker(cards.ifEmpty { listOf(card) }, active.id, onSelect = { selectedId = it })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        loggableModes.forEach { m ->
-                            FilterChip(
-                                selected = mode == m,
-                                onClick = {
-                                    if (mode != m) {
-                                        mode = m
-                                        from = null
-                                        to = null
-                                    }
-                                },
-                                label = { Text(m.label) },
+                        FilterChip(selected = kind == LogKind.TRIP, onClick = hapticSelect { kind = LogKind.TRIP }, label = { Text("Trip fare") }, leadingIcon = { Icon(Sym.Route, null, Modifier.size(18.dp)) })
+                        FilterChip(selected = kind == LogKind.CUSTOM, onClick = hapticSelect { kind = LogKind.CUSTOM }, label = { Text("Custom amount") }, leadingIcon = { Icon(Sym.Toll, null, Modifier.size(18.dp)) })
+                    }
+                    if (kind == LogKind.TRIP) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            loggableModes.forEach { m ->
+                                FilterChip(
+                                    selected = mode == m,
+                                    onClick = {
+                                        if (mode != m) {
+                                            mode = m
+                                            from = null
+                                            to = null
+                                        }
+                                    },
+                                    label = { Text(m.label) },
+                                )
+                            }
+                        }
+                        StopField("From", from) { picking = true }
+                        StopField("To", to) { picking = false }
+                        Text("When", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "Now", 30 to "30 min ago", 60 to "1 hour ago", 120 to "2 hours ago").forEach { (m, label) ->
+                                FilterChip(selected = minutesAgo == m, onClick = hapticSelect { minutesAgo = m }, label = { Text(label) })
+                            }
+                        }
+                        when {
+                            from == null || to == null -> Text(
+                                "Pick the stops to work out the fare, or switch to a custom amount.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            else -> TripFareSection(
+                                card = active,
+                                resolved = resolved,
+                                resolving = resolved == null,
+                                logTitle = "${from!!.name} to ${to!!.name}",
+                                logDetail = "${mode.label} · ${TimeFormatter.clock(java.time.Instant.ofEpochMilli(startMillis))}",
+                                onLogged = loggedThenClose,
                             )
                         }
-                    }
-                    StopField("From", from) { picking = true }
-                    StopField("To", to) { picking = false }
-                    Text("When", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "Now", 30 to "30 min ago", 60 to "1 hour ago", 120 to "2 hours ago").forEach { (m, label) ->
-                            FilterChip(selected = minutesAgo == m, onClick = hapticSelect { minutesAgo = m }, label = { Text(label) })
-                        }
-                    }
-                    when {
-                        from == null || to == null -> Text(
-                            "Pick the stops to work out the fare, or switch to a custom amount.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    } else {
+                        OutlinedTextField(
+                            value = customAmount,
+                            onValueChange = { customAmount = it.take(9) },
+                            label = { Text("Amount to deduct") },
+                            prefix = { Text("$") },
+                            isError = customAmount.isNotBlank() && parseDollars(customAmount) == null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        else -> TripFareSection(
-                            card = active,
-                            resolved = resolved,
-                            resolving = resolved == null,
-                            logTitle = "${from!!.name} to ${to!!.name}",
-                            logDetail = "${mode.label} · ${TimeFormatter.clock(java.time.Instant.ofEpochMilli(startMillis))}",
-                            onLogged = onDismiss,
+                        OutlinedTextField(
+                            value = customNote,
+                            onValueChange = { customNote = it.take(40) },
+                            label = { Text("What was it for? (optional)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        val cents = parseDollars(customAmount)
+                        Button(
+                            onClick = {
+                                val amount = cents ?: return@Button
+                                saving = true
+                                scope.launch {
+                                    val after = container.mykiManager.deductCustom(active.id, amount, customNote.trim())
+                                    showToast(
+                                        context,
+                                        "Deducted ${formatDollars(amount)} from ${active.nickname}${after?.balanceCents?.let { " · ${formatDollars(it)} left" }.orEmpty()}",
+                                    )
+                                    onDismiss()
+                                }
+                            },
+                            enabled = cents != null && cents > 0 && !saving,
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                        ) { Text(cents?.takeIf { it > 0 }?.let { "Deduct ${formatDollars(it)}" } ?: "Deduct") }
                     }
-                } else {
-                    OutlinedTextField(
-                        value = customAmount,
-                        onValueChange = { customAmount = it.take(9) },
-                        label = { Text("Amount to deduct") },
-                        prefix = { Text("$") },
-                        isError = customAmount.isNotBlank() && parseDollars(customAmount) == null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = customNote,
-                        onValueChange = { customNote = it.take(40) },
-                        label = { Text("What was it for? (optional)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val cents = parseDollars(customAmount)
-                    Button(
-                        onClick = {
-                            val amount = cents ?: return@Button
-                            saving = true
-                            scope.launch {
-                                val after = container.mykiManager.deductCustom(active.id, amount, customNote.trim())
-                                showToast(
-                                    context,
-                                    "Deducted ${formatDollars(amount)} from ${active.nickname}${after?.balanceCents?.let { " · ${formatDollars(it)} left" }.orEmpty()}",
-                                )
-                                onDismiss()
-                            }
-                        },
-                        enabled = cents != null && cents > 0 && !saving,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                    ) { Text(cents?.takeIf { it > 0 }?.let { "Deduct ${formatDollars(it)}" } ?: "Deduct") }
                 }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }

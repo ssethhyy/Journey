@@ -76,6 +76,7 @@ import com.ssethhyy.journey.ui.components.Sym
 import com.ssethhyy.journey.ui.components.hapticConfirm
 import com.ssethhyy.journey.ui.components.hapticSelect
 import com.ssethhyy.journey.utils.HapticUtil
+import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -94,16 +95,20 @@ fun AddMykiSheet(
     var balance by rememberSaveable { mutableStateOf("") }
     var touched by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
+    // A card read: a liquid ripple runs through the sheet as it turns into the form.
+    var ripple by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(scannedNumber) {
         scannedNumber?.let {
             number = it
             touched = true
             HapticUtil.performConfirmHaptic(view)
+            ripple++
         }
     }
     val scanning = !manual && scannedNumber == null
 
     StandardBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
+        com.ssethhyy.journey.ui.components.LiquidRipple(ripple) {
         AnimatedContent(
             targetState = scanning,
             transitionSpec = {
@@ -192,6 +197,7 @@ fun AddMykiSheet(
                     }
                 }
             }
+        }
         }
     }
 }

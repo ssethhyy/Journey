@@ -855,7 +855,7 @@ private fun EmptyFavourites(onAddFromNearby: () -> Unit, onAddFromSearch: () -> 
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onAddFromNearby) {
-                    Icon(Sym.NearMe, null, Modifier.size(18.dp))
+                    com.ssethhyy.journey.ui.components.CyclingIcon(listOf(Sym.NearMe, Sym.Train, Sym.Tram, Sym.DirectionsBus), Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Nearby")
                 }

@@ -521,8 +521,8 @@ private fun LiveStatusCard(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (vehicle != null) {
-                            Box(Modifier.size(8.dp).background(Color(0xFF3DBE6A), CircleShape))
-                            Spacer(Modifier.width(6.dp))
+                            com.ssethhyy.journey.ui.components.LiveDot(color = Color(0xFF3DBE6A))
+                            Spacer(Modifier.width(8.dp))
                         }
                         Text(
                             if (vehicle != null) "Live location" else "No live location",

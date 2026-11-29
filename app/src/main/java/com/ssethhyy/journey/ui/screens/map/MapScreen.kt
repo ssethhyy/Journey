@@ -803,6 +803,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                         MapControlPill(
                             icon = Sym.NearMe,
                             label = "Nearby",
+                            cycleIcons = listOf(Sym.NearMe, Sym.Train, Sym.Tram, Sym.DirectionsBus),
                             onClick = {
                                 showNearby = true
                                 nearbyExpanded = true

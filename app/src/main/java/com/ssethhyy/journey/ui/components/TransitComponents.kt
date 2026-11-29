@@ -7,6 +7,9 @@
 package com.ssethhyy.journey.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.toArgb
 import com.ssethhyy.journey.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -201,14 +204,34 @@ fun DepartureTime(departure: Departure, now: Instant, display: TimeDisplay, modi
     }
 }
 
+/**
+ * The "live" dot: a small dot with a soft pulse spreading out of it (a Lottie animation from Open Transit, by Aston
+ * Bolwell, recoloured to [color]). It takes the dot's 8 dp in the layout; the pulse draws past it.
+ */
 @Composable
-fun LiveDot(modifier: Modifier = Modifier) {
+fun LiveDot(modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.tertiary) {
+    val composition by com.airbnb.lottie.compose.rememberLottieComposition(com.airbnb.lottie.compose.LottieCompositionSpec.RawRes(R.raw.live_pulse))
+    val argb = color.toArgb()
+    val dynamicProperties = com.airbnb.lottie.compose.rememberLottieDynamicProperties(
+        com.airbnb.lottie.compose.rememberLottieDynamicProperty(com.airbnb.lottie.LottieProperty.COLOR, argb, "**", "Fill 1"),
+    )
     Box(
         modifier
             .size(8.dp)
-            .background(MaterialTheme.colorScheme.tertiary, CircleShape)
             .semantics { contentDescription = "Live" },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        if (composition == null) {
+            // Until the animation loads (and in previews), a plain dot.
+            Box(Modifier.size(8.dp).background(color, CircleShape))
+        }
+        com.airbnb.lottie.compose.LottieAnimation(
+            composition = composition,
+            iterations = com.airbnb.lottie.compose.LottieConstants.IterateForever,
+            dynamicProperties = dynamicProperties,
+            modifier = Modifier.wrapContentSize(unbounded = true).requiredSize(20.dp),
+        )
+    }
 }
 
 /** One departure: route badge, destination, platform/status and countdown. */
@@ -648,7 +671,15 @@ fun MapOverlayButton(icon: ImageVector, contentDescription: String, onClick: () 
 /** A map control as a small pill with an icon and a label, for the row above the map's bottom panel. */
 @Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-fun MapControlPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, loading: Boolean = false) {
+fun MapControlPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    /** Icons to cycle through in place of [icon] (an animated chip), or empty for just [icon]. */
+    cycleIcons: List<ImageVector> = emptyList(),
+) {
     val view = LocalView.current
     Surface(
         onClick = {
@@ -665,6 +696,8 @@ fun MapControlPill(icon: ImageVector, label: String, onClick: () -> Unit, modifi
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (loading) {
                     androidx.compose.material3.ContainedLoadingIndicator(Modifier.size(24.dp).semantics { this.contentDescription = "Working" })
+                } else if (cycleIcons.isNotEmpty()) {
+                    CyclingIcon(cycleIcons, Modifier.size(18.dp))
                 } else {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -687,5 +720,33 @@ fun HapticIconButton(icon: ImageVector, contentDescription: String, onClick: () 
         modifier = modifier,
     ) {
         Icon(icon, contentDescription = contentDescription, tint = tint)
+    }
+}
+
+/**
+ * An icon that cycles through [icons], each springing in from below as the last one leaves upwards: the animated chip
+ * from Open Transit. With animations turned off it just shows the first.
+ */
+@Composable
+fun CyclingIcon(icons: List<ImageVector>, modifier: Modifier = Modifier, intervalMs: Long = 1_400L, tint: androidx.compose.ui.graphics.Color = androidx.compose.material3.LocalContentColor.current) {
+    if (icons.isEmpty()) return
+    var index by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(icons.size, intervalMs) {
+        while (true) {
+            kotlinx.coroutines.delay(intervalMs)
+            index = (index + 1) % icons.size
+        }
+    }
+    AnimatedContent(
+        targetState = index,
+        transitionSpec = {
+            val spring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.7f, stiffness = 500f)
+            (androidx.compose.animation.slideInVertically(spring) { it } + androidx.compose.animation.fadeIn()) togetherWith
+                (androidx.compose.animation.slideOutVertically(spring) { -it } + androidx.compose.animation.fadeOut())
+        },
+        modifier = modifier,
+        label = "cycling icon",
+    ) { i ->
+        Icon(icons[i % icons.size], contentDescription = null, tint = tint, modifier = Modifier.fillMaxSize())
     }
 }

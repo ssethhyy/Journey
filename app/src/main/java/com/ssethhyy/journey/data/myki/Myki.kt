@@ -288,6 +288,9 @@ data class MykiChange(val card: MykiCard?, val alert: Boolean)
 
 class MykiRepository(context: Context) {
     private val store = context.applicationContext.mykiStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val cardsKey = stringPreferencesKey("cards")
 
     /** Default card first, with exactly one default whenever there are cards. */

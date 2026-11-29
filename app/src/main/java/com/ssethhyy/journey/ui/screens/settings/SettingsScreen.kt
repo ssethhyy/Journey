@@ -90,6 +90,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         )
     }
 
+    suspend fun backUp(): String = container.backupManager.export()
+    suspend fun restore(raw: String): Int = container.backupManager.restore(raw)
     suspend fun exportFavourites(): String = container.favouritesRepository.exportJson()
     suspend fun importFavourites(raw: String): Int = container.favouritesRepository.importJson(raw)
     fun clearFavourites() = viewModelScope.launch { container.favouritesRepository.clear() }
@@ -117,6 +119,41 @@ fun SettingsScreen() {
             Toast.makeText(context, if (ok) "Favourites exported" else "Export failed", Toast.LENGTH_SHORT).show()
         }
     }
+    val backUpLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = runCatching {
+                val json = vm.backUp()
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+            }.isSuccess
+            Toast.makeText(context, if (ok) "Backed up" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
+        }
+    }
+    var restoreFrom by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreFrom = uri }
+    restoreFrom?.let { uri ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { restoreFrom = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("Your settings, favourites, places, commutes, For You layout, mykis and fares will be replaced with the ones in the backup. API keys on this phone are kept.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    restoreFrom = null
+                    scope.launch {
+                        val result = runCatching {
+                            val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
+                            vm.restore(raw)
+                        }
+                        Toast.makeText(
+                            context,
+                            result.fold({ "Restored" }, { it.message?.takeIf { m -> m.startsWith("Th") } ?: "Couldn't restore that file" }),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { restoreFrom = null }) { Text("Cancel") } },
+        )
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val added = runCatching {
@@ -130,6 +167,8 @@ fun SettingsScreen() {
     // The jobs catalog items hand back to the page.
     val run: (SettingsJob) -> Unit = { job ->
         when (job) {
+            SettingsJob.BACK_UP -> backUpLauncher.launch("journey-backup-${java.time.LocalDate.now()}.json")
+            SettingsJob.RESTORE -> restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             SettingsJob.EXPORT_FAVOURITES -> exportLauncher.launch("journey-favourites.json")
             SettingsJob.IMPORT_FAVOURITES -> importLauncher.launch(arrayOf("application/json", "text/plain"))
             SettingsJob.CLEAR_FAVOURITES -> confirmClear = true

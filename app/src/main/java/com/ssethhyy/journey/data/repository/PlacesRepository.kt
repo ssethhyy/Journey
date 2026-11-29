@@ -99,6 +99,9 @@ private val Context.placesStore: DataStore<Preferences> by preferencesDataStore(
 
 class PlacesRepository(context: Context) {
     private val store = context.applicationContext.placesStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val placesKey = stringPreferencesKey("saved_places")
     private val recentsKey = stringPreferencesKey("recent_trips")
 

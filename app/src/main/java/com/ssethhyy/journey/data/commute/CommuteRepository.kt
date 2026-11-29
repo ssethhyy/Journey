@@ -24,6 +24,9 @@ private val Context.commuteStore: DataStore<Preferences> by preferencesDataStore
 
 class CommuteRepository(context: Context) {
     private val store = context.applicationContext.commuteStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val key = stringPreferencesKey("commutes")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 

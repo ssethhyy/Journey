@@ -62,7 +62,7 @@ class SettingsScope(
 }
 
 /** Page-level jobs: things that need a launcher, a dialog or a coroutine owned by the Settings page. */
-enum class SettingsJob { EXPORT_FAVOURITES, IMPORT_FAVOURITES, CLEAR_FAVOURITES, CHECK_UPDATES, CLEAR_RECENT_SEARCHES }
+enum class SettingsJob { BACK_UP, RESTORE, EXPORT_FAVOURITES, IMPORT_FAVOURITES, CLEAR_FAVOURITES, CHECK_UPDATES, CLEAR_RECENT_SEARCHES }
 
 /** One row on the Settings page. */
 sealed interface SettingItem {
@@ -345,6 +345,10 @@ object SettingsCatalog {
         )
 
         SettingsCategory.DATA -> listOf(
+            Action("back_up", "Back up everything", Sym.Upload, { "Settings, favourites, places, commutes, For You, mykis and fares in one file. API keys stay on this phone" }) {
+                run(SettingsJob.BACK_UP)
+            },
+            Action("restore", "Restore from a backup", Sym.Download, { "Replaces what's set up now with a backup file" }) { run(SettingsJob.RESTORE) },
             Action("export", "Export favourites", Sym.Upload, { s -> "Save ${s.favouriteCount} favourite${if (s.favouriteCount == 1) "" else "s"} to a JSON file" }) {
                 run(SettingsJob.EXPORT_FAVOURITES)
             },

@@ -170,6 +170,9 @@ private val Context.favouritesStore: DataStore<Preferences> by preferencesDataSt
 
 class FavouritesRepository(context: Context) {
     private val store = context.applicationContext.favouritesStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val key = stringPreferencesKey("favourite_stops")
 
     val favourites: Flow<List<FavouriteStop>> = store.data.map { FavouritesCodec.decode(it[key]) }

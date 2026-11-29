@@ -57,6 +57,9 @@ private val Context.faresStore: DataStore<Preferences> by preferencesDataStore(n
 
 class FareConfigRepository(context: Context) {
     private val store = context.applicationContext.faresStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val key = stringPreferencesKey("fares")
 
     val config: Flow<FareConfig> = store.data.map { FareConfigs.resolve(FareConfigs.decode(it[key])) }

@@ -210,6 +210,9 @@ class ForYouRepository(
     private val nearbyWasOn: suspend () -> Boolean = { true },
 ) {
     private val store = context.applicationContext.forYouStore
+
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
     private val key = stringPreferencesKey("layout")
 
     val layout: Flow<ForYouLayout> = store.data.map { p -> ForYouLayout.decode(p[key]) ?: ForYouLayout() }

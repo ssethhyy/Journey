@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -265,11 +266,15 @@ private fun WelcomeScreens(
                             WelcomeStep.READY -> {
                                 StepIcon(Sym.CheckCircle)
                                 StepText("You're all set", null)
-                                Spacer(Modifier.height(20.dp))
-                                Tip(Sym.Map, "Tap a stop on the map to see what's coming.")
-                                Tip(Sym.KeyboardArrowUp, "Pull any panel up for the full page, and down to go back.")
-                                Tip(Sym.Star, "Star the stops you use, and they're on For You.")
-                                Tip(Sym.Widgets, "Long-press Journey's icon for shortcuts.")
+                                Spacer(Modifier.height(24.dp))
+                                FeatureCards(
+                                    listOf(
+                                        Feature(Sym.Map, "Tap a stop on the map", "See what's coming, and follow any service live."),
+                                        Feature(Sym.KeyboardArrowUp, "Pull a panel up", "It becomes the full page. Pull it down to go back to the map."),
+                                        Feature(Sym.Star, "Star your stops", "Favourites show their next departures on For You."),
+                                        Feature(Sym.Widgets, "Long-press the icon", "Shortcuts to home, work, your favourites, Nearby and Search."),
+                                    ),
+                                )
                             }
                         }
                     }
@@ -325,14 +330,41 @@ private fun StepText(title: String, body: String?) {
     }
 }
 
+/** One thing worth knowing: an icon, a title and a line about it. */
+private data class Feature(val icon: ImageVector, val title: String, val body: String)
+
+/**
+ * [features] as a group of cards: rounded at the top and bottom of the group and close together in between, each
+ * with its icon in a coloured shape, a title and a line.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tip(icon: ImageVector, text: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+private fun FeatureCards(features: List<Feature>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        features.forEachIndexed { i, feature ->
+            val top = if (i == 0) 24.dp else 6.dp
+            val bottom = if (i == features.lastIndex) 24.dp else 6.dp
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(44.dp).background(scheme.primaryContainer, MaterialShapes.Cookie6Sided.toShape()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(feature.icon, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(feature.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(feature.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
-        Spacer(Modifier.width(16.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -371,16 +403,15 @@ private fun SpinnableLogo(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            .rotate(rotation)
-            .clip(CircleShape),
+            .rotate(rotation),
     ) {
-        // The monochrome icon, in the theme's colours, like a themed launcher icon.
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer))
+        // Just the icon: the monochrome one, in the theme's colour.
         Icon(
             painterResource(R.drawable.ic_launcher_monochrome),
             contentDescription = "Journey",
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.fillMaxSize(),
+            tint = MaterialTheme.colorScheme.primary,
+            // The icon is drawn on an adaptive icon's canvas, with space round it; scale it up to fill the logo.
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f },
         )
     }
 }
@@ -402,9 +433,11 @@ private fun WhatsNewSheet(onDismiss: () -> Unit) {
         }
         val text = notes
         if (text != null) {
-            MarkdownText(text, Modifier.fillMaxWidth())
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                MarkdownText(text, Modifier.fillMaxWidth().padding(20.dp))
+            }
         } else {
-            whatsNewHighlights().forEach { (icon, line) -> Tip(icon, line) }
+            FeatureCards(whatsNewHighlights())
         }
         Spacer(Modifier.height(16.dp))
         Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Nice") }
@@ -414,13 +447,13 @@ private fun WhatsNewSheet(onDismiss: () -> Unit) {
 
 /** The highlights shown when GitHub has no notes for this version. */
 @Composable
-private fun whatsNewHighlights(): List<Pair<ImageVector, String>> = listOf(
-    Sym.Map to "Stops, lines, services and planned journeys open on the map. Pull the panel up for the full page.",
-    Sym.DirectionsRailway to "Follow a train, tram or bus live, with its speed and how far it is from your stop.",
-    Sym.Schedule to "Predicted times from Transport Victoria's live positions.",
-    Sym.Route to "Journeys start with when to leave, then the steps.",
-    Sym.Layers to "3D buildings, and the map leans in when you lower a panel.",
-    Sym.DashboardCustomize to "A For You page made of widgets you arrange, with the weather.",
-    Sym.Upload to "Back up everything to a file and restore it on a new phone.",
-    Sym.Widgets to "Long-press Journey's icon for shortcuts.",
+private fun whatsNewHighlights(): List<Feature> = listOf(
+    Feature(Sym.Map, "Everything on the map", "Stops, lines, services and journeys open in a panel. Pull it up for the full page."),
+    Feature(Sym.DirectionsRailway, "Follow services live", "Watch a train, tram or bus move, with its speed and how far it is from your stop."),
+    Feature(Sym.Schedule, "Better predictions", "Times come from Transport Victoria's live positions."),
+    Feature(Sym.Route, "Clearer journeys", "When to leave comes first, then the steps."),
+    Feature(Sym.Layers, "A 3D map", "3D buildings, and the map leans in as you lower a panel."),
+    Feature(Sym.DashboardCustomize, "Your For You", "Widgets you arrange yourself, with the weather."),
+    Feature(Sym.Upload, "Back up and restore", "Everything in one file, ready for a new phone."),
+    Feature(Sym.Widgets, "Shortcuts", "Long-press Journey's icon to jump straight in."),
 )

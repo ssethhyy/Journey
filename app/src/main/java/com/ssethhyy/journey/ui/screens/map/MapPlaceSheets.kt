@@ -260,6 +260,7 @@ fun MapTripSheet(
     val vm = com.ssethhyy.journey.ui.screens.trip.tripViewModel(request.runRef, request.mode)
     val state by vm.state.collectAsStateWithLifecycle()
     val crowding by vm.crowding.collectAsStateWithLifecycle()
+    val speedKmh by vm.speedKmh.collectAsStateWithLifecycle()
     val navigator = currentNavigator
     val now by rememberNow()
     val fromStopId = request.fromStopId?.toIntOrNull() ?: -1
@@ -322,6 +323,7 @@ fun MapTripSheet(
                 fromStopId = fromStopId,
                 now = now,
                 crowding = crowding,
+                speedKmh = speedKmh,
                 showAllStops = showAllStops,
                 onShowAllStops = { showAllStops = it },
                 onOpenStop = navigator::openStop,

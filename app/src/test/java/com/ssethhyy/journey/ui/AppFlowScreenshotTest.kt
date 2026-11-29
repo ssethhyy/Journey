@@ -1,6 +1,7 @@
 package com.ssethhyy.journey.ui
 
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import android.graphics.Bitmap
@@ -237,12 +238,17 @@ class AppFlowScreenshotTest {
 
         // Trip / stopping pattern from a departure (the one in the panel, not the hidden Favourites tab's).
         rule.onAllNodesWithText("Carrum").fetchSemanticsNodes().indexOfFirst { node -> node.layoutInfo.isPlaced && node.boundsInRoot.height > 0f && node.boundsInRoot.top < rule.onRoot().fetchSemanticsNode().size.height }.let { i -> rule.onAllNodesWithText("Carrum")[i.coerceAtLeast(0)].performClick() }
-        waitForText("Stopping pattern")
+        waitForText("Live location")
+        // The panel's list only draws what's in view, so scroll it to each part.
+        val tripList = androidx.compose.ui.test.hasScrollToKeyAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Live location"))
+        rule.onNode(tripList).performScrollToKey("crowding")
         // Crowding from the Open Data feed: the whole train and each carriage.
         waitForText("Standing room only")
         waitForText("By carriage")
         waitForText("Car 3 is fullest")
         snap("05_trip")
+        rule.onNode(androidx.compose.ui.test.hasScrollToKeyAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Standing room only"))).performScrollToKey("label")
+        waitForText("Stopping pattern")
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitForIdle()
         rule.activity.onBackPressedDispatcher.onBackPressed()

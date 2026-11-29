@@ -111,6 +111,10 @@ class TripViewModel(private val container: AppContainer, private val runRef: Str
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
     private val _crowding = MutableStateFlow<CrowdingUi>(CrowdingUi.Idle)
     val crowding: StateFlow<CrowdingUi> = _crowding.asStateFlow()
+    private val _speedKmh = MutableStateFlow<Double?>(null)
+    /** How fast the vehicle is going, from its last two live positions (null until there are two). */
+    val speedKmh: StateFlow<Double?> = _speedKmh.asStateFlow()
+    private var lastFix: VehiclePosition? = null
 
     init {
         load()
@@ -127,6 +131,14 @@ class TripViewModel(private val container: AppContainer, private val runRef: Str
         }
         _state.value = if (result is LoadState.Error && _state.value is LoadState.Success) _state.value else result
         _refreshing.value = false
+        // A new live position (a later recorded time) gives a speed against the one before it.
+        _state.value.dataOrNull?.vehiclePosition?.let { fix ->
+            val previous = lastFix
+            if (previous == null || fix.recordedAt != previous.recordedAt) {
+                if (previous != null) com.ssethhyy.journey.data.model.LiveSpeed.kmh(previous, fix)?.let { _speedKmh.value = it }
+                lastFix = fix
+            }
+        }
         (_state.value.dataOrNull)?.let { loadCrowding(it, force = userInitiated) }
     }
 
@@ -173,6 +185,7 @@ fun TripScreen(key: TripKey) {
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val crowding by vm.crowding.collectAsStateWithLifecycle()
+    val speedKmh by vm.speedKmh.collectAsStateWithLifecycle()
     val navigator = currentNavigator
     val view = androidx.compose.ui.platform.LocalView.current
     val now by rememberNow()
@@ -219,6 +232,7 @@ fun TripScreen(key: TripKey) {
                         fromStopId = key.fromStopId,
                         now = now,
                         crowding = crowding,
+                        speedKmh = speedKmh,
                         showAllStops = showAllStops,
                         onShowAllStops = { showAllStops = it },
                         onOpenStop = navigator::openStop,
@@ -289,6 +303,7 @@ fun TripScreen(key: TripKey) {
                                 fromStopId = key.fromStopId,
                                 now = now,
                                 crowding = crowding,
+                                speedKmh = speedKmh,
                                 showAllStops = showAllStops,
                                 onShowAllStops = { showAllStops = it },
                                 onOpenStop = navigator::openStop,
@@ -314,6 +329,8 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.tripItems(
     showAllStops: Boolean,
     onShowAllStops: (Boolean) -> Unit,
     onOpenStop: (com.ssethhyy.journey.data.model.Stop) -> Unit,
+    /** How fast it's going, from its live positions. */
+    speedKmh: Double? = null,
 ) {
     val stops = data.stops
     val fromIndex = stops.indexOfFirst { it.stop.id == fromStopId }.coerceAtLeast(0)
@@ -331,8 +348,21 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.tripItems(
             now = now,
         )
     }
-    item(key = "crowding") {
-        CrowdingCard(crowding, AirConditioningCheck.check(data.vehicle, data.disruptions))
+    if (liveVehicle != null) {
+        item(key = "live_details") {
+            LiveDetailsCard(
+                vehicle = liveVehicle,
+                speedKmh = speedKmh,
+                toYourStop = progress?.let { com.ssethhyy.journey.data.model.LiveDistance.toStop(stops, it, liveVehicle, fromIndex) },
+                now = now,
+            )
+        }
+    }
+    // Only when Transport Victoria has crowding for this service; most don't report it.
+    if (crowding is CrowdingUi.Data && (crowding.crowding.hasData || crowding.crowding.percentage != null || crowding.crowding.carriages.any { it.occupancy.hasData })) {
+        item(key = "crowding") {
+            CrowdingCard(crowding, AirConditioningCheck.check(data.vehicle, data.disruptions))
+        }
     }
     if (stops.isEmpty()) {
         item(key = "chips") { TripChips(data) }
@@ -524,6 +554,55 @@ private fun LiveStatusCard(
                 }
             }
         }
+    }
+}
+
+/** The live position in numbers: how fast, how long ago it was sent, which way, and how far to your stop. */
+@Composable
+private fun LiveDetailsCard(vehicle: VehiclePosition, speedKmh: Double?, toYourStop: Pair<Double, Int>?, now: Instant) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TimeColumn(
+                    "Speed",
+                    when {
+                        speedKmh == null -> "Measuring…"
+                        speedKmh < com.ssethhyy.journey.data.model.LiveSpeed.STOPPED_KMH -> "Stopped"
+                        else -> "${Math.round(speedKmh)} km/h"
+                    },
+                    Modifier.weight(1f),
+                )
+                TimeColumn("Position", LiveDetailsText.age(vehicle, now), Modifier.weight(1f))
+                TimeColumn("Heading", vehicle.bearing?.let(LiveDetailsText::compass) ?: "-", Modifier.weight(1f))
+            }
+            toYourStop?.let { (meters, count) ->
+                Text(
+                    "${com.ssethhyy.journey.utils.DistanceFormatter.distance(meters)} to your stop · $count ${if (count == 1) "stop" else "stops"} away",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** The words on the live details card. */
+object LiveDetailsText {
+    /** "Just now", "40 s ago", "2 min ago". */
+    fun age(vehicle: VehiclePosition, now: Instant): String {
+        val recorded = vehicle.recordedAt ?: return "Live"
+        val seconds = Duration.between(recorded, now).seconds.coerceAtLeast(0)
+        return when {
+            seconds < 10 -> "Just now"
+            seconds < 60 -> "${seconds} s ago"
+            else -> "${seconds / 60} min ago"
+        }
+    }
+
+    /** A bearing in degrees as a compass direction: "North", "South-east". */
+    fun compass(bearing: Double): String {
+        val names = listOf("North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west")
+        return names[(((bearing % 360) + 360) % 360 / 45.0).let { Math.round(it).toInt() % 8 }]
     }
 }
 

@@ -270,7 +270,7 @@ class PtvRepository(
         val ptv = pattern.vehiclePosition
         // A feed position more than a few minutes old isn't live any more: fall back to PTV's.
         if (!LivePositionRule.feedIsLive(recorded, java.time.Instant.now())) return pattern
-        return pattern.copy(
+        val live = pattern.copy(
             vehiclePosition = VehiclePosition(
                 latitude = lat,
                 longitude = lon,
@@ -279,6 +279,8 @@ class PtvRepository(
                 expiresAt = recorded?.plusSeconds(180),
             ),
         )
+        // The stops still ahead are predicted from where the vehicle really is.
+        return com.ssethhyy.journey.data.model.LivePrediction.apply(live, java.time.Instant.now())
     }
 
     /** Where the timetable puts the service now: between the stop it last left and the next, by time. */

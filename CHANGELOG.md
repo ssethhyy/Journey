@@ -117,7 +117,7 @@ All notable changes to Journey are documented here. The format follows
   spinners and the pull-to-refresh arrow.
 - **Live vehicle positions come from Transport Victoria's GTFS Realtime feed** when an Open Data key is set, instead
   of the PTV API alone. The feed updates often and says when each position was recorded, so the map's estimates and
-  smooth movement work from a known time. The feed's position is always used while it's live (under five minutes old);
+  smooth movement work from a known time. The feed's position is always used while it's live (under three minutes old);
   PTV's position is only the backup, for when the feed has nothing live. Predicted times now come from that position too: where the vehicle is
   against where the timetable has it says how late it's running, and every stop still ahead is predicted from that.
 - **The map's control pills read left to right.** *Nearby*, *Roll a stop* and *My location* sit on the left with no
@@ -203,6 +203,13 @@ All notable changes to Journey are documented here. The format follows
   same animation as the others, and the widgets below follow the edge instead of catching up afterwards.
 
 ### Fixed
+- **Pinching the map no longer stops it following you or a service.** A pinch often starts with one finger a moment
+  before the other, and that first finger counted as dragging the map away; now only a drag that ends with one
+  finger does. Snap zoom works again, and after a pinch whatever the map is focused on is put back in the middle.
+- **A service's live position no longer disappears.** A feed position between three and five minutes old could
+  replace PTV's fresher one and then count as too old to show; the feed is now only used while it's under three
+  minutes old.
+- **Tapping a stop eases the map over to it again**, instead of jumping.
 - **Text in the Nearby panel (and the other map panels) no longer turns black while you drag it up.** Part-way
   through turning into a page the panel's colour is a blend, which matched no theme colour, so its text fell back to
   black; it's now always the theme's text colour.

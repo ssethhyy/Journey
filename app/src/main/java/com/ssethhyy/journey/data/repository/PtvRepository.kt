@@ -348,8 +348,11 @@ object SearchRanking {
 
 /** When Transport Victoria's GTFS Realtime position is used in place of PTV's. */
 object LivePositionRule {
-    /** How old a feed position can be and still count as live. */
-    const val MAX_AGE_SECONDS = 300L
+    /**
+     * How old a feed position can be and still count as live: the same three minutes a position stays fresh for
+     * ([VehiclePosition.isFresh] through its expiry), so an older one never replaces PTV's and then counts as stale.
+     */
+    const val MAX_AGE_SECONDS = 180L
 
     /** The feed's position is used whenever it's live; PTV's is only the backup. An undated one is taken as live. */
     fun feedIsLive(recorded: java.time.Instant?, now: java.time.Instant): Boolean =

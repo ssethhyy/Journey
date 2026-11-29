@@ -13,12 +13,12 @@ class LivePositionRuleTest {
     @Test
     fun aRecentFeedPositionIsUsedEvenIfPtvsIsNewer() {
         assertTrue(LivePositionRule.feedIsLive(now.minusSeconds(40), now))
-        assertTrue(LivePositionRule.feedIsLive(now.minusSeconds(300), now))
+        assertTrue(LivePositionRule.feedIsLive(now.minusSeconds(180), now))
     }
 
     @Test
     fun aStaleFeedPositionFallsBackToPtv() {
-        assertFalse(LivePositionRule.feedIsLive(now.minusSeconds(301), now))
+        assertFalse(LivePositionRule.feedIsLive(now.minusSeconds(181), now))
     }
 
     @Test

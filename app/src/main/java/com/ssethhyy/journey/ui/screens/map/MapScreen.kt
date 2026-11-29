@@ -189,6 +189,8 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     }
     // A stop picked on the map stays the focus (zooms snap to it) until the map is dragged.
     var stopFocus by remember { mutableStateOf(false) }
+    // A finger is moving the map: the camera holds off until it lifts, so it doesn't fight the gesture.
+    var mapGesture by remember { mutableStateOf(false) }
     // Whether the trip has a live position to follow (known once its panel has loaded).
     var tripHasLive by remember(tripRequest) { mutableStateOf(false) }
     // Where the trip layer draws the vehicle, many times a second; only read by the follow loop, never in composition.
@@ -469,6 +471,8 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     )
     val tripFollowing = androidx.compose.runtime.rememberUpdatedState(tripMode && tripFollow && tripHasLive)
     val appliedTilt = remember { floatArrayOf(0f) }
+    // The stop or place last centred, so moving to a different one eases over rather than jumping.
+    val lastSubject = remember { arrayOfNulls<Point>(1) }
     LaunchedEffect(Unit) {
         snapshotFlow {
             val subject = when {
@@ -476,12 +480,14 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 stopPoint.value != null -> stopPoint.value
                 else -> userPoint.value
             }
-            listOf(drivingState.value, subject, liveTop.value, liveBottom.value, tiltState.value)
+            // A gesture ending re-emits, so what the map is focused on is put back in the middle after a pinch.
+            listOf(drivingState.value && !mapGesture, subject, liveTop.value, liveBottom.value, tiltState.value, mapGesture)
         }.collect { values ->
             val driveNow = values[0] as Boolean
             val subject = values[1] as Point?
             val top = values[2] as Double
             val bottom = values[3] as Double
+            if (values[5] as Boolean) return@collect // A finger is on the map.
             val amount = if (driveNow) values[4] as Float else 0f
             // Never cut a fly-to short; the next change after it lands carries on.
             if (System.currentTimeMillis() < flyingUntil) return@collect
@@ -498,7 +504,17 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             } else if (!driveNow) {
                 return@collect
             }
-            viewportState.setCameraOptions(builder.build())
+            // A new stop (or your new position) eases over; a followed vehicle and a moving panel move frame by frame.
+            val moved = subject != null && !tripFollowing.value && lastSubject[0]?.let {
+                com.ssethhyy.journey.utils.GeoUtils.haversineMeters(it.latitude(), it.longitude(), subject.latitude(), subject.longitude()) > 1.0
+            } != false
+            if (driveNow) lastSubject[0] = subject
+            if (moved && driveNow) {
+                flyingUntil = System.currentTimeMillis() + 450
+                viewportState.easeTo(builder.build(), MapAnimationOptions.mapAnimationOptions { duration(450) })
+            } else {
+                viewportState.setCameraOptions(builder.build())
+            }
         }
     }
 
@@ -662,17 +678,31 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 // ---- Dragging the map stops auto-follow ------------------------------
                 MapEffect(Unit) { mapView ->
                     mapView.gestures.addOnMoveListener(object : com.mapbox.maps.plugin.gestures.OnMoveListener {
+                        // Whether a second finger came down during this gesture: then it was a pinch, not a drag. A
+                        // pinch often starts with one finger a moment before the other, so this is only decided at
+                        // the end.
+                        private var pinched = false
+
                         override fun onMoveBegin(detector: com.mapbox.android.gestures.MoveGestureDetector) {
-                            // A pinch to zoom isn't dragging the map away from what it follows.
-                            if (detector.pointersCount > 1) return
-                            // Dragging explores the map: nothing is the focus any more, so zooming is ordinary again.
+                            pinched = detector.pointersCount > 1
+                            mapGesture = true
+                        }
+
+                        override fun onMove(detector: com.mapbox.android.gestures.MoveGestureDetector): Boolean {
+                            if (detector.pointersCount > 1) pinched = true
+                            return false
+                        }
+
+                        override fun onMoveEnd(detector: com.mapbox.android.gestures.MoveGestureDetector) {
+                            mapGesture = false
+                            if (pinched) return
+                            // A one-finger drag explores the map: nothing is the focus any more, so zooming is
+                            // ordinary again until a button focuses it.
                             followingUser = false
                             tripFollow = false
                             tripLineFocus = false
                             stopFocus = false
                         }
-                        override fun onMove(detector: com.mapbox.android.gestures.MoveGestureDetector) = false
-                        override fun onMoveEnd(detector: com.mapbox.android.gestures.MoveGestureDetector) = Unit
                     })
                 }
 

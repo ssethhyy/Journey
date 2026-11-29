@@ -333,7 +333,11 @@ and the service posts a high-priority "time to leave" notification once per boar
 Realtime feed (cached for 20 s). It matches by vehicle id first, then the nearest vehicle to PTV's position or to the
 timetable's expected position. That position replaces PTV's `vehiclePosition`, with its `recordedAt` taken from the
 feed's timestamp, whenever the feed's is live (`LivePositionRule`: under five minutes old). PTV's position is only
-the backup.
+the backup. When the feed's position is used, `LivePrediction` re-predicts every stop still ahead: the
+vehicle's spot against the timetable gives how late it is (never early). `LiveSpeed` works out speed from two
+positions (the feed sends none) and `LiveDistance` the distance to your stop, for the trip's live details card.
+Crowding comes from the same feed's `occupancy_status`, `occupancy_percentage` and `multi_carriage_details`; the card
+only shows when a vehicle actually reports one of them (as of November 2026, none of Transport Victoria's feeds do).
 
 ## Map panels
 

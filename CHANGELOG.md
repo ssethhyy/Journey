@@ -30,7 +30,13 @@ All notable changes to Journey are documented here. The format follows
   Back goes to the stop you tapped it on, or the tab you came from. The map follows the vehicle's live position by
   default, keeping it centred as it moves; *Show the line* (just above the panel) zooms out to the trip from your
   stop to the end, and *Follow the train* (or tram, or bus) goes back to following it. Dragging the map stops
-  following. With no live position, it shows the line.
+  following. With no live position, it shows the line. While following, moving the panel keeps the vehicle centred
+  smoothly, frame by frame, even while it's stopped.
+- **Live details under a service's live location.** Its speed (worked out from its last two live positions, since
+  the feed doesn't send one), how long ago the position was sent, which way it's heading, and how far it has to go
+  to your stop.
+- **3D buildings on the map.** Mapbox bills the app per monthly user, and the buildings are part of the map tiles
+  already covered by that, so they cost nothing extra.
 - **Planned journeys open on the map.** Choosing a journey on Plan (or a commute on For You) opens it on the Map,
   with a panel that starts with when to leave (*Leave in 12 min*), the leave and arrive times, how long it takes and
   the first service to catch, then its steps, then the stop-by-stop detail. Tap a step to highlight it on the map
@@ -83,7 +89,8 @@ All notable changes to Journey are documented here. The format follows
 - **Live vehicle positions come from Transport Victoria's GTFS Realtime feed** when an Open Data key is set, instead
   of the PTV API alone. The feed updates often and says when each position was recorded, so the map's estimates and
   smooth movement work from a known time. The feed's position is always used while it's live (under five minutes old);
-  PTV's position is only the backup, for when the feed has nothing live.
+  PTV's position is only the backup, for when the feed has nothing live. Predicted times now come from that position too: where the vehicle is
+  against where the timetable has it says how late it's running, and every stop still ahead is predicted from that.
 - **The map's control pills read left to right.** *Nearby*, *Roll a stop* and *My location* sit on the left with no
   gaps, and they never scroll sideways: if they don't fit they close up, then wrap onto a new row above.
 - **The Nearby panel has no collapse arrow.** Swipe it up or down instead. Its handle sits in line with the title, so
@@ -167,6 +174,10 @@ All notable changes to Journey are documented here. The format follows
   same animation as the others, and the widgets below follow the edge instead of catching up afterwards.
 
 ### Fixed
+- **Tapping a departure the first time after opening the app** opened the Map without the service. The trip was
+  being cleared because the map counted as "not shown" while the tabs were still sliding over.
+- **Rearranging For You** could skip saving a drag that put widgets back in an order you'd had earlier.
+- **The crowding card is hidden when there's no crowding data** for the service, instead of saying so.
 - **For You no longer crashes after scrolling for a while.** Letting go of the greeting header part-way could make it
   spring a fraction past fully open or closed, which crashed the page. Saving the For You layout is safer too: a widget
   or favourite can't end up listed twice (which also crashed the page), moving the only widget no longer fails, a drag

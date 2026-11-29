@@ -126,6 +126,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.Instant
 
 private val MELBOURNE = Point.fromLngLat(144.9631, -37.8136)
@@ -171,6 +172,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     // The journey step picked in its panel: highlighted on the map and zoomed to.
     var journeyLeg by remember(journeyRequest) { mutableStateOf<Int?>(null) }
     var tripPanelHeightPx by remember { mutableIntStateOf(0) }
+    // How open the trip panel is (0 lowered, 1 open), for the tilt as it's lowered.
+    var tripProgress by remember { mutableFloatStateOf(1f) }
+    // The map view itself, for gesture settings that the Compose API doesn't cover.
+    val mapViewRef = remember { mutableStateOf<com.mapbox.maps.MapView?>(null) }
     // The trip's points, so it can be fitted again as its panel moves.
     var tripFitPoints by remember(tripRequest) { mutableStateOf<List<Point>>(emptyList()) }
     // A trip follows its vehicle's live position by default; "Show the line" fits the line instead.
@@ -434,6 +439,50 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             }
         }
     }
+    // While following a vehicle, zooming pivots on the vehicle (where the camera keeps it) and can't pan the map, so
+    // it stays followed; showing the line gives the ordinary free map back.
+    LaunchedEffect(tripRequest, tripFollow, tripHasLive) {
+        val mapView = snapshotFlow { mapViewRef.value }.filterNotNull().first()
+        val following = tripRequest != null && tripFollow && tripHasLive
+        if (!following) {
+            mapView.gestures.updateSettings {
+                focalPoint = null
+                pinchScrollEnabled = true
+            }
+            return@LaunchedEffect
+        }
+        snapshotFlow { liveTop.value to liveBottom.value }.collect { (top, bottom) ->
+            val padding = followPadding(top, bottom)
+            val y = padding.top + (mapView.height - padding.top - padding.bottom) / 2.0
+            mapView.gestures.updateSettings {
+                focalPoint = com.mapbox.maps.ScreenCoordinate(mapView.width / 2.0, y)
+                pinchScrollEnabled = false
+            }
+        }
+    }
+
+    // Lowering the panel leans the map in: it zooms closer and tilts into 3D, in step with the panel, and raising it
+    // again returns to the flat view at the zoom you had. For a followed trip and for Nearby (around you), not lines.
+    val tilt: Float? = when {
+        tripMode && tripFollow && tripHasLive -> 1f - tripProgress
+        nearbyVisible && nearbyFullProgress == 0f -> 1f - nearbyProgress
+        else -> null
+    }
+    val tiltState = androidx.compose.runtime.rememberUpdatedState(tilt)
+    val appliedTilt = remember { floatArrayOf(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { (tiltState.value ?: 0f).coerceIn(0f, 1f) }
+            .distinctUntilChanged()
+            .collect { amount ->
+                val camera = viewportState.cameraState ?: return@collect
+                val baseZoom = camera.zoom - MapTilt.ZOOM * appliedTilt[0]
+                viewportState.setCameraOptions(
+                    CameraOptions.Builder().zoom(baseZoom + MapTilt.ZOOM * amount).pitch(MapTilt.PITCH * amount).build(),
+                )
+                appliedTilt[0] = amount
+            }
+    }
+
     // "Show the line": fit the trip from your stop to the end.
     LaunchedEffect(tripRequest, tripFollow) {
         if (tripRequest == null || tripFollow || tripFitPoints.size < 2) return@LaunchedEffect
@@ -515,7 +564,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     MapboxStandardStyle {
                         lightPreset = preset
                         // 3D buildings: part of the map's tiles, so they cost nothing extra (Mapbox bills per monthly user).
-                        show3dObjects = BooleanValue(true)
+                        show3dObjects = BooleanValue(state.settings.map3dBuildings)
                         showTransitLabels = BooleanValue(false)
                     }
                 },
@@ -560,10 +609,14 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     )
                 }
 
+                MapEffect(Unit) { mapView -> mapViewRef.value = mapView }
+
                 // ---- Dragging the map stops auto-follow ------------------------------
                 MapEffect(Unit) { mapView ->
                     mapView.gestures.addOnMoveListener(object : com.mapbox.maps.plugin.gestures.OnMoveListener {
                         override fun onMoveBegin(detector: com.mapbox.android.gestures.MoveGestureDetector) {
+                            // A pinch to zoom isn't dragging the map away from what it follows.
+                            if (detector.pointersCount > 1) return
                             followingUser = false
                             tripFollow = false
                         }
@@ -789,6 +842,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     request = request,
                     onClose = container::closeTripMap,
                     onFullProgress = { placeFullProgress = it },
+                    onProgress = { tripProgress = it },
                     onLoaded = { points, vehicle ->
                         tripFitPoints = points
                         tripHasLive = vehicle != null
@@ -1001,4 +1055,10 @@ private fun MissingTokenCard() {
             message = "Add a public Mapbox token (starts with pk.) in Settings → API access, or set MAPBOX_ACCESS_TOKEN in .env. Search still works without it.",
         )
     }
+}
+
+/** How far the map leans in when its panel is lowered all the way: extra zoom levels, and tilt in degrees. */
+internal object MapTilt {
+    const val ZOOM = 1.2
+    const val PITCH = 50.0
 }

@@ -256,6 +256,8 @@ fun MapTripSheet(
     onLoaded: suspend (points: List<Point>, vehicle: Point?) -> Unit,
     modifier: Modifier = Modifier,
     onFullProgress: (Float) -> Unit = {},
+    /** How open the panel is, 0 (lowered to its header) to 1 (open), as it moves. */
+    onProgress: (Float) -> Unit = {},
 ) {
     val vm = com.ssethhyy.journey.ui.screens.trip.tripViewModel(request.runRef, request.mode)
     val state by vm.state.collectAsStateWithLifecycle()
@@ -298,6 +300,7 @@ fun MapTripSheet(
         onStepChange = { step = it },
         name = "trip",
         onFullProgress = onFullProgress,
+        onProgress = onProgress,
         onFullPage = { scroll -> navigator.openTripPage(request.runRef, request.mode, fromStopId, request.title, scroll) },
         modifier = modifier,
         panelPadding = 8.dp,

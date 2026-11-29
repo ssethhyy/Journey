@@ -124,6 +124,9 @@ fun ForYouEditor(
     val edgePx = with(density) { 96.dp.toPx() }
 
     val currentOrder by rememberUpdatedState(order)
+    // The drag handler below is set up once, so it reads the latest layout and callback through these.
+    val currentLayout by rememberUpdatedState(layout)
+    val currentOnReorder by rememberUpdatedState(onReorder)
 
     fun itemTop(key: Any): Float? = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
         ?.let { it.offset.toFloat() - listState.layoutInfo.viewportStartOffset }
@@ -167,7 +170,7 @@ fun ForYouEditor(
             val target = itemTop(widget.name)
             if (target != null) animate(dragTop, target, animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { v, _ -> dragTop = v }
             dragging = null
-            if (order != layout.widgets) onReorder(order)
+            if (order != currentLayout.widgets) currentOnReorder(order)
         }
         HapticUtil.performLightHaptic(view)
     }

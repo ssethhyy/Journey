@@ -302,9 +302,12 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         if (journey != null) hasCenteredOnUser = true
     }
 
-    // Leaving the tab clears any active trip overlay.
+    // Leaving the tab clears any active trip overlay. Only on leaving: the first time the map is shown it's composed
+    // while the tabs are still sliding (so not active yet), and that mustn't clear a trip that was just opened.
+    var wasActive by remember { mutableStateOf(false) }
     LaunchedEffect(isActive) {
-        if (!isActive && tripRequest != null) container.closeTripMap()
+        if (wasActive && !isActive && tripRequest != null) container.closeTripMap()
+        wasActive = isActive
     }
 
     androidx.activity.compose.BackHandler(enabled = isActive && journeyRequest != null) {
@@ -409,19 +412,26 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
-    // Following a trip's vehicle: fly to it, then keep it centred in the uncovered map as it moves. The trip layer
-    // moves the vehicle smoothly between updates, so the camera glides with it.
+    // Following a trip's vehicle: fly to it, then keep it centred in the uncovered map. The camera moves on every
+    // frame the vehicle moves (the trip layer glides it between updates) and on every frame the panel changes height,
+    // so dragging the panel keeps the vehicle centred smoothly, even while it's standing still at a stop.
+    val liveTop = androidx.compose.runtime.rememberUpdatedState(topCoveredPx.toDouble())
+    val liveBottom = androidx.compose.runtime.rememberUpdatedState(bottomCoveredPx.toDouble())
+    fun followPadding(top: Double, bottom: Double) =
+        EdgeInsets(top, 0.0, bottom.coerceAtMost((windowHeightPx * 0.75 - top).coerceAtLeast(0.0)), 0.0)
     LaunchedEffect(tripRequest, tripFollow, tripHasLive, isActive) {
         if (tripRequest == null || !tripFollow || !tripHasLive || !isActive) return@LaunchedEffect
         val first = snapshotFlow { tripVehicle.value }.filterNotNull().first()
         flyingUntil = System.currentTimeMillis() + 900
         viewportState.flyTo(
-            CameraOptions.Builder().center(first).zoom(15.5).padding(visiblePadding).build(),
+            CameraOptions.Builder().center(first).zoom(15.5).padding(followPadding(liveTop.value, liveBottom.value)).build(),
             MapAnimationOptions.mapAnimationOptions { duration(900) },
         )
         kotlinx.coroutines.delay(900)
-        snapshotFlow { tripVehicle.value }.filterNotNull().collect { point ->
-            viewportState.setCameraOptions(CameraOptions.Builder().center(point).padding(visiblePadding).build())
+        snapshotFlow { Triple(tripVehicle.value, liveTop.value, liveBottom.value) }.collect { (point, top, bottom) ->
+            if (point != null) {
+                viewportState.setCameraOptions(CameraOptions.Builder().center(point).padding(followPadding(top, bottom)).build())
+            }
         }
     }
     // "Show the line": fit the trip from your stop to the end.
@@ -504,7 +514,8 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     val preset = if (state.settings.mapFollowsTheme && darkTheme) LightPresetValue.NIGHT else LightPresetValue.DAY
                     MapboxStandardStyle {
                         lightPreset = preset
-                        show3dObjects = BooleanValue(false)
+                        // 3D buildings: part of the map's tiles, so they cost nothing extra (Mapbox bills per monthly user).
+                        show3dObjects = BooleanValue(true)
                         showTransitLabels = BooleanValue(false)
                     }
                 },

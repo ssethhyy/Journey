@@ -209,7 +209,12 @@ All notable changes to Journey are documented here. The format follows
 - **A service's live position no longer disappears.** A feed position between three and five minutes old could
   replace PTV's fresher one and then count as too old to show; the feed is now only used while it's under three
   minutes old.
-- **Tapping a stop eases the map over to it again**, instead of jumping.
+- **Tapping a stop eases the map over to it again**, instead of jumping, and the stop ends up in the middle of the
+  visible map even if a panel moves while the map is easing over.
+- **Dragging the map while following a service leaves the map where you put it**, instead of flying out to show the
+  whole line.
+- **Show the line works again after Follow.** Following a service and then tapping *Show the line* fits the line
+  in view again.
 - **Text in the Nearby panel (and the other map panels) no longer turns black while you drag it up.** Part-way
   through turning into a page the panel's colour is a blend, which matched no theme colour, so its text fell back to
   black; it's now always the theme's text colour.

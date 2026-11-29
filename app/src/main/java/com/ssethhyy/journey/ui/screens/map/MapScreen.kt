@@ -126,6 +126,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.Instant
 
@@ -482,16 +483,19 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             }
             // A gesture ending re-emits, so what the map is focused on is put back in the middle after a pinch.
             listOf(drivingState.value && !mapGesture, subject, liveTop.value, liveBottom.value, tiltState.value, mapGesture)
-        }.collect { values ->
+        }.collectLatest { values ->
             val driveNow = values[0] as Boolean
             val subject = values[1] as Point?
             val top = values[2] as Double
             val bottom = values[3] as Double
-            if (values[5] as Boolean) return@collect // A finger is on the map.
+            if (values[5] as Boolean) return@collectLatest // A finger is on the map.
             val amount = if (driveNow) values[4] as Float else 0f
-            // Never cut a fly-to short; the next change after it lands carries on.
-            if (System.currentTimeMillis() < flyingUntil) return@collect
-            val camera = viewportState.cameraState ?: return@collect
+            // Never cut a fly-to short: wait for it to land, then catch up with the latest (a newer change replaces this
+            // one while it waits, so nothing is lost and nothing is stale).
+            val wait = flyingUntil - System.currentTimeMillis()
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            val caughtUp = wait > 0
+            val camera = viewportState.cameraState ?: return@collectLatest
             val builder = CameraOptions.Builder()
             if (driveNow) {
                 builder.padding(followPadding(top, bottom))
@@ -502,16 +506,17 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 builder.zoom(baseZoom + MapTilt.ZOOM * amount).pitch(MapTilt.PITCH * amount)
                 appliedTilt[0] = amount
             } else if (!driveNow) {
-                return@collect
+                return@collectLatest
             }
             // A new stop (or your new position) eases over; a followed vehicle and a moving panel move frame by frame.
             val moved = subject != null && !tripFollowing.value && lastSubject[0]?.let {
                 com.ssethhyy.journey.utils.GeoUtils.haversineMeters(it.latitude(), it.longitude(), subject.latitude(), subject.longitude()) > 1.0
             } != false
             if (driveNow) lastSubject[0] = subject
-            if (moved && driveNow) {
-                flyingUntil = System.currentTimeMillis() + 450
-                viewportState.easeTo(builder.build(), MapAnimationOptions.mapAnimationOptions { duration(450) })
+            if ((moved || caughtUp) && driveNow) {
+                val ms = if (moved) 450L else 250L
+                flyingUntil = System.currentTimeMillis() + ms
+                viewportState.easeTo(builder.build(), MapAnimationOptions.mapAnimationOptions { duration(ms) })
             } else {
                 viewportState.setCameraOptions(builder.build())
             }
@@ -547,9 +552,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
-    // "Show the line": fit the trip from your stop to the end.
-    LaunchedEffect(tripRequest, tripFollow) {
-        if (tripRequest == null || tripFollow || tripFitPoints.size < 2) return@LaunchedEffect
+    // "Show the line" (or no live position): fit the trip from your stop to the end. Dragging the map off the vehicle
+    // stops following too, but leaves the map where you put it.
+    LaunchedEffect(tripRequest, tripLineFocus) {
+        if (tripRequest == null || tripFollow || !tripLineFocus || tripFitPoints.size < 2) return@LaunchedEffect
         // Let the follow loop's last camera move land first, or it would cut this flight short.
         kotlinx.coroutines.delay(60)
         val camera = fitCamera(tripFitPoints) ?: return@LaunchedEffect
@@ -826,7 +832,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                                 tripLineFocus = true
                             })
                         } else {
-                            MapControlPill(icon = Sym.NearMe, label = "Follow the $tripModeLabel", onClick = { tripFollow = true })
+                            MapControlPill(icon = Sym.NearMe, label = "Follow the $tripModeLabel", onClick = {
+                                tripFollow = true
+                                tripLineFocus = false
+                            })
                         }
                     }
                     if (!showNearby && !tripMode) {

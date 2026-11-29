@@ -227,6 +227,7 @@ object SettingsCatalog {
         SettingsCategory.MAP -> listOf(
             Choice(Prefs.SEARCH_REGION, "Search and map area", Sym.Search, label = { it.label }),
             Toggle(Prefs.MAP_FOLLOWS_THEME, "Night map in dark theme", Sym.Map, "Switch the map lighting with the app theme"),
+            Toggle(Prefs.MAP_3D_BUILDINGS, "3D buildings", Sym.Layers, "Buildings stand up off the map, most visible when it tilts"),
             Toggle(Prefs.MAP_RENDER_3D_VEHICLES, "Render 3D Vehicles", Sym.ViewInAr, "Some tracked vehicles are displayed as a 3D model in the map view", experimental = true)
         )
 

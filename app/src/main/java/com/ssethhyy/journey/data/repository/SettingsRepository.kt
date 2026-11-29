@@ -185,6 +185,7 @@ object Prefs {
     val MAP_FOLLOWS_THEME = BoolPref("map_follows_theme", true)
     val MAP_MODES = ModesPref("map_modes")
     val MAP_RENDER_3D_VEHICLES = BoolPref("map_render_3d_vehicles", false)
+    val MAP_3D_BUILDINGS = BoolPref("map_3d_buildings", true)
 
     // Home screen widget
     /** The widget's own order of favourites (keys); favourites not listed follow in their usual order. */
@@ -300,6 +301,8 @@ data class AppSettings(
     val mapModes: Set<TransportMode> = Prefs.MAP_MODES.default,
     val mapFollowsTheme: Boolean = Prefs.MAP_FOLLOWS_THEME.default,
     val mapRender3dVehicles: Boolean = Prefs.MAP_RENDER_3D_VEHICLES.default,
+    /** 3D buildings on the Map tab. */
+    val map3dBuildings: Boolean = Prefs.MAP_3D_BUILDINGS.default,
     /** Which alerts count as worth showing on stop and line pages; the rest wait behind the expanded list. */
     val stopDisruptionLevel: DisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.default,
     /** Whether the service updates on stop and line pages start collapsed. */
@@ -402,6 +405,7 @@ class SettingsRepository(context: Context) {
             mapModes = Prefs.MAP_MODES.read(p),
             mapFollowsTheme = Prefs.MAP_FOLLOWS_THEME.read(p),
             mapRender3dVehicles = Prefs.MAP_RENDER_3D_VEHICLES.read(p),
+            map3dBuildings = Prefs.MAP_3D_BUILDINGS.read(p),
             stopDisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.read(p),
             stopDisruptionsCollapsed = Prefs.STOP_DISRUPTIONS_COLLAPSED.read(p),
             ptvDevIdOverride = Prefs.PTV_DEV_ID.read(p),

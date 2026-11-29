@@ -205,7 +205,13 @@ All notable changes to Journey are documented here. The format follows
 ### Fixed
 - **Pinching the map no longer stops it following you or a service.** A pinch often starts with one finger a moment
   before the other, and that first finger counted as dragging the map away; now only a drag that ends with one
-  finger does. Snap zoom works again, and after a pinch whatever the map is focused on is put back in the middle.
+  finger does.
+- **Snap zoom happens while you pinch, not after.** When the map is focused on you, a followed service, its line or
+  a picked stop, the pinch now zooms around it frame by frame as your fingers move, so it never leaves the middle,
+  instead of zooming around your fingers and sliding back once you let go. Double-tapping zooms in and a two-finger
+  tap zooms out around it too, and a twist of the fingers still rotates the map.
+- **The first drag after focusing moves the map again.** Dragging just after *My location* (or with a stop picked)
+  used to slide straight back, so it took a second drag to explore.
 - **A service's live position no longer disappears.** A feed position between three and five minutes old could
   replace PTV's fresher one and then count as too old to show; the feed is now only used while it's under three
   minutes old.

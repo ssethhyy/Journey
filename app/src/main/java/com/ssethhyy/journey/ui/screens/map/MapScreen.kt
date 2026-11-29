@@ -65,6 +65,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -477,9 +482,11 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         snapshotFlow {
             val subject = when {
-                tripFollowing.value -> tripVehicle.value
-                stopPoint.value != null -> stopPoint.value
-                else -> userPoint.value
+                // The focus flags are read directly, not through the values above (they only catch up on the next
+                // frame), so a drag that ends the focus never puts the old subject back in the middle.
+                tripFollowing.value -> tripVehicle.value?.takeIf { tripFollow }
+                stopPoint.value != null -> stopPoint.value?.takeIf { stopFocus }
+                else -> userPoint.value?.takeIf { followingUser }
             }
             // A gesture ending re-emits, so what the map is focused on is put back in the middle after a pinch.
             listOf(drivingState.value && !mapGesture, subject, liveTop.value, liveBottom.value, tiltState.value, mapGesture)
@@ -533,22 +540,127 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         overlay == MapOverlay.NEARBY -> followingUser
         else -> false
     }
+    val snapZoomState = androidx.compose.runtime.rememberUpdatedState(snapZoom)
+    // True while a snap gesture has the fingers, so the map's own drag ending (it's cancelled) isn't read as exploring.
+    val snapPinching = remember { booleanArrayOf(false) }
+    val snapScope = androidx.compose.runtime.rememberCoroutineScope()
+    val paddingNow = androidx.compose.runtime.rememberUpdatedState { t: Double, b: Double -> followPadding(t, b) }
+    // The zoom gestures, while snap zoom is on. Mapbox zooms around the fingers (and its fixed focal point stopped the
+    // first drag from panning), so they're handled here instead: a pinch zooms (and, past a small twist, rotates)
+    // about the middle of the uncovered map, where the subject is kept, frame by frame as the fingers move; a double
+    // tap zooms in and a two-finger tap zooms out about the same point. One-finger drags and taps still go to the map.
+    // Remembered once: a new handler on a recomposition (and one comes mid-pinch) would restart it, and a restarted
+    // handler waits for every finger to lift, so the rest of the gesture would be lost.
+    val snapPinchModifier = remember {
+        Modifier.pointerInput(Unit) {
+            // The last single tap, so a second one soon after, close by, is a double tap.
+            var lastTapAt = 0L
+            var lastTapPos = Offset.Zero
+            fun anchor(): com.mapbox.maps.ScreenCoordinate {
+                val padding = paddingNow.value(liveTop.value, liveBottom.value)
+                return com.mapbox.maps.ScreenCoordinate(size.width / 2.0, padding.top + (size.height - padding.top - padding.bottom) / 2.0)
+            }
+            fun zoomBy(amount: Double) {
+                val camera = viewportState.cameraState ?: return
+                flyingUntil = System.currentTimeMillis() + 300
+                snapScope.launch {
+                    viewportState.easeTo(
+                        CameraOptions.Builder().anchor(anchor()).zoom(camera.zoom + amount).build(),
+                        MapAnimationOptions.mapAnimationOptions { duration(300) },
+                    )
+                }
+            }
+            val slop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val first = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val startedAt = first.uptimeMillis
+                // A second tap: take the whole gesture, and zoom in when it lifts without having moved.
+                val doubleTap = snapZoomState.value && startedAt - lastTapAt < 300 &&
+                    (first.position - lastTapPos).getDistance() < slop * 4
+                if (doubleTap) {
+                    snapPinching[0] = true
+                    first.consume()
+                }
+                var pinching = false
+                var multi = false
+                var moved = false
+                var pair: Pair<androidx.compose.ui.input.pointer.PointerId, androidx.compose.ui.input.pointer.PointerId>? = null
+                var lastSpan = 0f
+                var lastAngle = 0f
+                var firstSpan = 0f
+                var twist = 0f
+                var rotating = false
+                var endedAt = startedAt
+                do {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val down = event.changes.filter { it.pressed }
+                    endedAt = event.changes.maxOf { it.uptimeMillis }
+                    if (down.size >= 2) multi = true
+                    if (event.changes.any { it.id == first.id && (it.position - first.position).getDistance() > slop }) moved = true
+                    if (!pinching && down.size >= 2 && snapZoomState.value) {
+                        pinching = true
+                        snapPinching[0] = true
+                    }
+                    if (pinching || doubleTap) {
+                        // Keep every event from the map until all fingers are up, so it never sees half a gesture.
+                        event.changes.forEach { it.consume() }
+                    }
+                    if (pinching && down.size >= 2) {
+                        val a = down[0].position
+                        val b = down[1].position
+                        val span = (a - b).getDistance()
+                        val angle = Math.toDegrees(kotlin.math.atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
+                        val ids = down[0].id to down[1].id
+                        val camera = viewportState.cameraState
+                        if (firstSpan == 0f) firstSpan = span
+                        if (ids == pair && camera != null && lastSpan > 0f && span > 0f) {
+                            var turn = angle - lastAngle
+                            if (turn > 180f) turn -= 360f
+                            if (turn < -180f) turn += 360f
+                            if (!rotating) {
+                                twist += turn
+                                if (kotlin.math.abs(twist) > 12f) rotating = true
+                            }
+                            val builder = CameraOptions.Builder()
+                                .anchor(anchor())
+                                .zoom(camera.zoom + kotlin.math.ln(span / lastSpan) / kotlin.math.ln(2f))
+                            if (rotating) builder.bearing(camera.bearing - turn)
+                            viewportState.setCameraOptions(builder.build())
+                        }
+                        // A finger swapped or added: start measuring again from here, without a jump.
+                        pair = ids
+                        lastSpan = span
+                        lastAngle = angle
+                    }
+                } while (event.changes.any { it.pressed })
+                val quick = endedAt - startedAt < 300
+                when {
+                    doubleTap -> {
+                        lastTapAt = 0L
+                        if (!moved) zoomBy(1.0)
+                    }
+                    // Two fingers down and up without pinching: zoom out, like the map's own two-finger tap.
+                    pinching && quick && !rotating && kotlin.math.abs(lastSpan - firstSpan) < slop * 2 -> zoomBy(-1.0)
+                    !multi && !moved && quick -> {
+                        lastTapAt = endedAt
+                        lastTapPos = first.position
+                    }
+                    else -> lastTapAt = 0L
+                }
+                snapPinching[0] = false
+            }
+        }
+    }
+    // Mapbox's own zoom taps are off while snap zoom is on, since they're handled above, and nothing pins its zoom to
+    // a fixed point (that stopped a drag from moving the map).
     LaunchedEffect(snapZoom) {
         val mapView = snapshotFlow { mapViewRef.value }.filterNotNull().first()
-        if (!snapZoom) {
-            mapView.gestures.updateSettings {
-                focalPoint = null
-                pinchScrollEnabled = true
-            }
-            return@LaunchedEffect
-        }
-        snapshotFlow { liveTop.value to liveBottom.value }.collect { (top, bottom) ->
-            val padding = followPadding(top, bottom)
-            val y = padding.top + (mapView.height - padding.top - padding.bottom) / 2.0
-            mapView.gestures.updateSettings {
-                focalPoint = com.mapbox.maps.ScreenCoordinate(mapView.width / 2.0, y)
-                pinchScrollEnabled = false
-            }
+        mapView.gestures.updateSettings {
+            focalPoint = null
+            pinchScrollEnabled = true
+            doubleTapToZoomInEnabled = !snapZoom
+            doubleTouchToZoomOutEnabled = !snapZoom
+            quickZoomEnabled = !snapZoom
         }
     }
 
@@ -593,6 +705,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             MapboxMap(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(snapPinchModifier)
                     .graphicsLayer {
                         val scale = if (nearbyVisible) nearbyZoomScale(nearbyProgress) else 1f
                         scaleX = scale
@@ -700,14 +813,16 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                         }
 
                         override fun onMoveEnd(detector: com.mapbox.android.gestures.MoveGestureDetector) {
+                            if (!pinched && !snapPinching[0]) {
+                                // A one-finger drag explores the map: nothing is the focus any more, so zooming is
+                                // ordinary again until a button focuses it. Cleared before the finger counts as
+                                // lifted, or the camera could see the lift alone and put you back in the middle.
+                                followingUser = false
+                                tripFollow = false
+                                tripLineFocus = false
+                                stopFocus = false
+                            }
                             mapGesture = false
-                            if (pinched) return
-                            // A one-finger drag explores the map: nothing is the focus any more, so zooming is
-                            // ordinary again until a button focuses it.
-                            followingUser = false
-                            tripFollow = false
-                            tripLineFocus = false
-                            stopFocus = false
                         }
                     })
                 }

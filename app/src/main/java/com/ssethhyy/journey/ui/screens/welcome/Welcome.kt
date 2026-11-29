@@ -25,7 +25,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -375,8 +374,14 @@ private fun SpinnableLogo(modifier: Modifier = Modifier) {
             .rotate(rotation)
             .clip(CircleShape),
     ) {
-        Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
-        Image(painterResource(R.drawable.ic_launcher_foreground), "Journey", Modifier.fillMaxSize())
+        // The monochrome icon, in the theme's colours, like a themed launcher icon.
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer))
+        Icon(
+            painterResource(R.drawable.ic_launcher_monochrome),
+            contentDescription = "Journey",
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

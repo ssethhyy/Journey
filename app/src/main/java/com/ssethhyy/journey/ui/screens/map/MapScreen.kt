@@ -181,7 +181,14 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     // A trip follows its vehicle's live position by default; "Show the line" fits the line instead.
     // One state for the map's lifetime (not keyed by the trip), so the drag listener, set up once, can turn it off.
     var tripFollow by remember { mutableStateOf(true) }
-    LaunchedEffect(tripRequest) { tripFollow = true }
+    // "Show the line" focuses the map on the line (zooms snap to it) until the map is dragged.
+    var tripLineFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(tripRequest) {
+        tripFollow = true
+        tripLineFocus = false
+    }
+    // A stop picked on the map stays the focus (zooms snap to it) until the map is dragged.
+    var stopFocus by remember { mutableStateOf(false) }
     // Whether the trip has a live position to follow (known once its panel has loaded).
     var tripHasLive by remember(tripRequest) { mutableStateOf(false) }
     // Where the trip layer draws the vehicle, many times a second; only read by the follow loop, never in composition.
@@ -373,7 +380,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
 
     // A stop and a line share the panel: opening one closes the other.
     LaunchedEffect(mapLine) { if (mapLine != null) vm.select(null) }
-    LaunchedEffect(state.selected) { if (state.selected != null) MapLineRequests.clear() }
+    LaunchedEffect(state.selected) {
+        if (state.selected != null) MapLineRequests.clear()
+        stopFocus = state.selected != null
+    }
 
     // The Stop roulette shortcut on For You.
     LaunchedEffect(rouletteRequest, isActive) {
@@ -383,12 +393,19 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
+    // The part of the map left uncovered, as camera padding. A tall panel would leave too thin a strip, so the bottom
+    // never covers more than leaves a quarter of the screen. Read live (every frame) by the camera below.
+    val liveTop = androidx.compose.runtime.rememberUpdatedState(topCoveredPx.toDouble())
+    val liveBottom = androidx.compose.runtime.rememberUpdatedState(bottomCoveredPx.toDouble())
+    fun followPadding(top: Double, bottom: Double) =
+        EdgeInsets(top, 0.0, bottom.coerceAtMost((windowHeightPx * 0.75 - top).coerceAtLeast(0.0)), 0.0)
+
     // Keep visible padding up to date as panels open, close or resize, and keep what the map is showing (the stop,
     // the line, you, or just where you were looking) in the middle of the part the panel leaves uncovered.
     LaunchedEffect(bottomCoveredPx, topCoveredPx) {
         if (nearbyVisible && nearbyFullProgress > 0f) return@LaunchedEffect
         if (placeFullProgress > 0f && (state.selected != null || mapLine != null || journeyMode || tripMode)) return@LaunchedEffect
-        visiblePadding = EdgeInsets(topCoveredPx.toDouble(), 0.0, bottomCoveredPx.toDouble(), 0.0)
+        visiblePadding = followPadding(topCoveredPx.toDouble(), bottomCoveredPx.toDouble())
         // Wait for the panel to come to rest, and for any fly-to to land.
         kotlinx.coroutines.delay(maxOf(140L, flyingUntil - System.currentTimeMillis()))
         val ease = MapAnimationOptions.mapAnimationOptions { duration(400) }
@@ -396,18 +413,16 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         val selected = state.selected
         when {
             journeyMode -> Unit // Its panel fits it.
-            tripMode && tripFollow && tripHasLive -> Unit // The follow loop keeps the vehicle centred.
+            tripMode && tripFollow && tripHasLive -> Unit // Moved frame by frame (below).
             tripMode && tripFitPoints.size > 1 -> {
                 fitCamera(tripFitPoints)?.let { camera -> viewportState.easeTo(camera, ease) }
             }
             tripMode -> Unit
-            selected != null -> viewportState.easeTo(
-                CameraOptions.Builder().center(Point.fromLngLat(selected.longitude, selected.latitude)).padding(visiblePadding).build(),
-                ease,
-            )
+            selected != null -> Unit // Moved frame by frame (below).
             mapLine != null && lineFitPoints.size > 1 -> {
                 fitCamera(lineFitPoints)?.let { camera -> viewportState.easeTo(camera, ease) }
             }
+            nearbyVisible -> Unit // Moved frame by frame (below).
             followingUser && here != null -> viewportState.easeTo(
                 CameraOptions.Builder().center(Point.fromLngLat(here.longitude, here.latitude)).padding(visiblePadding).build(),
                 ease,
@@ -417,13 +432,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
-    // Following a trip's vehicle: fly to it, then keep it centred in the uncovered map. The camera moves on every
-    // frame the vehicle moves (the trip layer glides it between updates) and on every frame the panel changes height,
-    // so dragging the panel keeps the vehicle centred smoothly, even while it's standing still at a stop.
-    val liveTop = androidx.compose.runtime.rememberUpdatedState(topCoveredPx.toDouble())
-    val liveBottom = androidx.compose.runtime.rememberUpdatedState(bottomCoveredPx.toDouble())
-    fun followPadding(top: Double, bottom: Double) =
-        EdgeInsets(top, 0.0, bottom.coerceAtMost((windowHeightPx * 0.75 - top).coerceAtLeast(0.0)), 0.0)
+    // Following a trip's vehicle starts with a flight to it; the frame-by-frame camera below keeps it centred after.
     LaunchedEffect(tripRequest, tripFollow, tripHasLive, isActive) {
         if (tripRequest == null || !tripFollow || !tripHasLive || !isActive) return@LaunchedEffect
         val first = snapshotFlow { tripVehicle.value }.filterNotNull().first()
@@ -432,19 +441,80 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             CameraOptions.Builder().center(first).zoom(15.5).padding(followPadding(liveTop.value, liveBottom.value)).build(),
             MapAnimationOptions.mapAnimationOptions { duration(900) },
         )
-        kotlinx.coroutines.delay(900)
-        snapshotFlow { Triple(tripVehicle.value, liveTop.value, liveBottom.value) }.collect { (point, top, bottom) ->
-            if (point != null) {
-                viewportState.setCameraOptions(CameraOptions.Builder().center(point).padding(followPadding(top, bottom)).build())
+    }
+
+    // ---- The camera, frame by frame ---------------------------------------------------
+    // While a panel moves, the map moves with it in one motion: what it's focused on (the followed vehicle, a picked
+    // stop, you, or just the spot you were looking at) stays in the middle of the part left uncovered, and lowering
+    // the panel leans the map in (closer and tilted into 3D) at the same time. Raising it returns to flat at the zoom
+    // you had. Lines and journeys are fitted instead, once the panel comes to rest.
+    val selectedStop = state.selected
+    val userHere = state.userLocation
+    val driving = !(placeFullProgress > 0f && (tripMode || selectedStop != null)) && when {
+        tripMode -> tripFollow && tripHasLive
+        selectedStop != null -> true
+        nearbyVisible -> nearbyFullProgress == 0f
+        else -> false
+    }
+    val tilt: Float = when {
+        tripMode && tripFollow && tripHasLive -> 1f - tripProgress
+        selectedStop == null && nearbyVisible && nearbyFullProgress == 0f -> 1f - nearbyProgress
+        else -> 0f
+    }.coerceIn(0f, 1f)
+    val drivingState = androidx.compose.runtime.rememberUpdatedState(driving)
+    val tiltState = androidx.compose.runtime.rememberUpdatedState(tilt)
+    val stopPoint = androidx.compose.runtime.rememberUpdatedState(selectedStop?.let { Point.fromLngLat(it.longitude, it.latitude) })
+    val userPoint = androidx.compose.runtime.rememberUpdatedState(
+        userHere?.takeIf { followingUser }?.let { Point.fromLngLat(it.longitude, it.latitude) },
+    )
+    val tripFollowing = androidx.compose.runtime.rememberUpdatedState(tripMode && tripFollow && tripHasLive)
+    val appliedTilt = remember { floatArrayOf(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            val subject = when {
+                tripFollowing.value -> tripVehicle.value
+                stopPoint.value != null -> stopPoint.value
+                else -> userPoint.value
             }
+            listOf(drivingState.value, subject, liveTop.value, liveBottom.value, tiltState.value)
+        }.collect { values ->
+            val driveNow = values[0] as Boolean
+            val subject = values[1] as Point?
+            val top = values[2] as Double
+            val bottom = values[3] as Double
+            val amount = if (driveNow) values[4] as Float else 0f
+            // Never cut a fly-to short; the next change after it lands carries on.
+            if (System.currentTimeMillis() < flyingUntil) return@collect
+            val camera = viewportState.cameraState ?: return@collect
+            val builder = CameraOptions.Builder()
+            if (driveNow) {
+                builder.padding(followPadding(top, bottom))
+                subject?.let(builder::center)
+            }
+            if (amount != appliedTilt[0]) {
+                val baseZoom = camera.zoom - MapTilt.ZOOM * appliedTilt[0]
+                builder.zoom(baseZoom + MapTilt.ZOOM * amount).pitch(MapTilt.PITCH * amount)
+                appliedTilt[0] = amount
+            } else if (!driveNow) {
+                return@collect
+            }
+            viewportState.setCameraOptions(builder.build())
         }
     }
-    // While following a vehicle, zooming pivots on the vehicle (where the camera keeps it) and can't pan the map, so
-    // it stays followed; showing the line gives the ordinary free map back.
-    LaunchedEffect(tripRequest, tripFollow, tripHasLive) {
+
+    // ---- Snap zoom ------------------------------------------------------------------------
+    // While the map is focused on something (you, the followed vehicle, the trip's line or a picked stop), a pinch
+    // zooms around it, where the camera keeps it, and can't slide the map off it. Dragging the map to explore gives the
+    // ordinary zoom around your fingers back, until a button focuses it again.
+    val snapZoom = when {
+        tripMode -> (tripFollow && tripHasLive) || (!tripFollow && tripLineFocus)
+        selectedStop != null -> stopFocus
+        overlay == MapOverlay.NEARBY -> followingUser
+        else -> false
+    }
+    LaunchedEffect(snapZoom) {
         val mapView = snapshotFlow { mapViewRef.value }.filterNotNull().first()
-        val following = tripRequest != null && tripFollow && tripHasLive
-        if (!following) {
+        if (!snapZoom) {
             mapView.gestures.updateSettings {
                 focalPoint = null
                 pinchScrollEnabled = true
@@ -459,28 +529,6 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 pinchScrollEnabled = false
             }
         }
-    }
-
-    // Lowering the panel leans the map in: it zooms closer and tilts into 3D, in step with the panel, and raising it
-    // again returns to the flat view at the zoom you had. For a followed trip and for Nearby (around you), not lines.
-    val tilt: Float? = when {
-        tripMode && tripFollow && tripHasLive -> 1f - tripProgress
-        nearbyVisible && nearbyFullProgress == 0f -> 1f - nearbyProgress
-        else -> null
-    }
-    val tiltState = androidx.compose.runtime.rememberUpdatedState(tilt)
-    val appliedTilt = remember { floatArrayOf(0f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { (tiltState.value ?: 0f).coerceIn(0f, 1f) }
-            .distinctUntilChanged()
-            .collect { amount ->
-                val camera = viewportState.cameraState ?: return@collect
-                val baseZoom = camera.zoom - MapTilt.ZOOM * appliedTilt[0]
-                viewportState.setCameraOptions(
-                    CameraOptions.Builder().zoom(baseZoom + MapTilt.ZOOM * amount).pitch(MapTilt.PITCH * amount).build(),
-                )
-                appliedTilt[0] = amount
-            }
     }
 
     // "Show the line": fit the trip from your stop to the end.
@@ -617,8 +665,11 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                         override fun onMoveBegin(detector: com.mapbox.android.gestures.MoveGestureDetector) {
                             // A pinch to zoom isn't dragging the map away from what it follows.
                             if (detector.pointersCount > 1) return
+                            // Dragging explores the map: nothing is the focus any more, so zooming is ordinary again.
                             followingUser = false
                             tripFollow = false
+                            tripLineFocus = false
+                            stopFocus = false
                         }
                         override fun onMove(detector: com.mapbox.android.gestures.MoveGestureDetector) = false
                         override fun onMoveEnd(detector: com.mapbox.android.gestures.MoveGestureDetector) = Unit
@@ -740,7 +791,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     if (tripMode && tripHasLive) {
                         val tripModeLabel = tripRequest?.mode?.label?.lowercase() ?: "service"
                         if (tripFollow) {
-                            MapControlPill(icon = Sym.Route, label = "Show the line", onClick = { tripFollow = false })
+                            MapControlPill(icon = Sym.Route, label = "Show the line", onClick = {
+                                tripFollow = false
+                                tripLineFocus = true
+                            })
                         } else {
                             MapControlPill(icon = Sym.NearMe, label = "Follow the $tripModeLabel", onClick = { tripFollow = true })
                         }
@@ -846,7 +900,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     onLoaded = { points, vehicle ->
                         tripFitPoints = points
                         tripHasLive = vehicle != null
-                        if (vehicle == null) tripFollow = false
+                        if (vehicle == null) {
+                            tripFollow = false
+                            tripLineFocus = true
+                        }
                         // Following starts at the vehicle (the follow loop flies there); otherwise show the line.
                         if (!tripFollow && points.size > 1) {
                             fitCamera(points)?.let { camera -> viewportState.flyTo(camera, MapAnimationOptions.mapAnimationOptions { duration(900) }) }

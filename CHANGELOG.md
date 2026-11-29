@@ -37,12 +37,15 @@ All notable changes to Journey are documented here. The format follows
   to your stop.
 - **3D buildings on the map.** Mapbox bills the app per monthly user, and the buildings are part of the map tiles
   already covered by that, so they cost nothing extra. Turn them off in Settings → *Map* → *3D buildings*.
-- **Zooming while following a service stays on it.** While the map follows the vehicle, pinching zooms in and out
-  around the vehicle and doesn't move the map off it, so it keeps following. After *Show the line* the map zooms and
-  moves freely as usual.
-- **Lowering a panel leans the map in.** Pull the panel down towards its header and the map zooms closer and tilts
-  into 3D, in step with the panel; raise it again and it returns to the flat view at the zoom you had. This works
-  while following a service and with the Nearby panel (around you), not while showing a line.
+- **Snap zoom on whatever the map is focused on.** While the map is on your location, a followed service, the
+  service's line or a stop you picked, pinching zooms in and out around it and doesn't slide the map off it. Drag the
+  map to explore and pinching zooms around your fingers as usual, until *My location*, *Follow the train* or *Show
+  the line* focuses it again.
+- **Moving a panel moves the map with it, in one smooth motion.** While you drag a panel, what the map is focused on
+  (the service, a stop, you, or the spot you were looking at) stays in the middle of the part left uncovered, frame
+  by frame, instead of catching up afterwards. Lowering the panel also leans the map in at the same time: it zooms
+  closer and tilts into 3D, and raising it returns to the flat view at the zoom you had (while following a service
+  and with the Nearby panel, not while showing a line).
 - **Planned journeys open on the map.** Choosing a journey on Plan (or a commute on For You) opens it on the Map,
   with a panel that starts with when to leave (*Leave in 12 min*), the leave and arrive times, how long it takes and
   the first service to catch, then its steps, then the stop-by-stop detail. Tap a step to highlight it on the map

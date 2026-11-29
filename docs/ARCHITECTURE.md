@@ -359,10 +359,12 @@ shrinks back down. `MapScreen` re-centres the camera on the panel's subject when
 journey: `JourneyMapPanel` and `JourneyDetailScreen` both show `journeyItems` (summary, steps, then stop by stop) and
 share `JourneyLiveViewModel` for live times. `MapOrigins` remembers where a trip or journey was opened from, so Back
 returns to that stop or tab. On a trip the map follows the vehicle by default: `TripMapLayer` reports where it draws the
-vehicle (`onVehicleMoved`) and `MapScreen` keeps it centred until the map is dragged or *Show the line* is tapped. While following, the map's gesture focal point is
-the vehicle's spot and pinch-panning is off, so zooming keeps it followed. The panel's open progress drives `MapTilt`:
-lowering it adds zoom and pitch on top of a base zoom (worked out from the current zoom minus the tilt already
-applied, so a pinch in between is kept), for followed trips and the Nearby panel.
+vehicle (`onVehicleMoved`) and `MapScreen` keeps it centred until the map is dragged or *Show the line* is tapped. One frame-by-frame camera in `MapScreen` moves the map with a panel: it sets
+the padding (the uncovered part, capped), the subject (followed vehicle, picked stop or you) and the `MapTilt` zoom and
+pitch from the panel's open progress together, so nothing catches up afterwards; lines and journeys are still fitted
+once the panel rests. Snap zoom: while the map is focused (following you or a vehicle, showing a trip's line, a picked
+stop), the gesture focal point is the uncovered part's centre and pinch-panning is off; a one-finger drag clears the
+focus.
 
 ## Stop alerts
 

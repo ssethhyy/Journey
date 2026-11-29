@@ -305,6 +305,9 @@ fun MapSheet(
                 },
             shape = RoundedCornerShape(28.dp * (1f - p)),
             color = lerp(scheme.surfaceContainerHigh, scheme.surface, p),
+            // Set outright: a blended colour matches no theme colour, so the text would otherwise fall back to black
+            // part-way through the morph. Both ends use onSurface.
+            contentColor = scheme.onSurface,
             shadowElevation = 6.dp * (1f - p),
         ) {
             Column {

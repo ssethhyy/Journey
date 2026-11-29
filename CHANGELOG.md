@@ -180,6 +180,9 @@ All notable changes to Journey are documented here. The format follows
   same animation as the others, and the widgets below follow the edge instead of catching up afterwards.
 
 ### Fixed
+- **Text in the Nearby panel (and the other map panels) no longer turns black while you drag it up.** Part-way
+  through turning into a page the panel's colour is a blend, which matched no theme colour, so its text fell back to
+  black; it's now always the theme's text colour.
 - **Tapping a departure the first time after opening the app** opened the Map without the service. The trip was
   being cleared because the map counted as "not shown" while the tabs were still sliding over.
 - **Rearranging For You** could skip saving a drag that put widgets back in an order you'd had earlier.

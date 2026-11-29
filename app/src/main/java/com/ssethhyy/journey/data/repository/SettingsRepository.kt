@@ -187,6 +187,11 @@ object Prefs {
     val MAP_RENDER_3D_VEHICLES = BoolPref("map_render_3d_vehicles", false)
     val MAP_3D_BUILDINGS = BoolPref("map_3d_buildings", true)
 
+    // Welcome and What's new
+    val WELCOME_DONE = BoolPref("welcome_done", false)
+    /** The version whose "What's new" was last shown (or seen at the end of the welcome screens). */
+    val WHATS_NEW_SEEN = StringPref("whats_new_seen")
+
     // Home screen widget
     /** The widget's own order of favourites (keys); favourites not listed follow in their usual order. */
     val WIDGET_ORDER = StringListPref("widget_order")
@@ -303,6 +308,8 @@ data class AppSettings(
     val mapRender3dVehicles: Boolean = Prefs.MAP_RENDER_3D_VEHICLES.default,
     /** 3D buildings on the Map tab. */
     val map3dBuildings: Boolean = Prefs.MAP_3D_BUILDINGS.default,
+    val welcomeDone: Boolean = Prefs.WELCOME_DONE.default,
+    val whatsNewSeen: String = Prefs.WHATS_NEW_SEEN.default,
     /** Which alerts count as worth showing on stop and line pages; the rest wait behind the expanded list. */
     val stopDisruptionLevel: DisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.default,
     /** Whether the service updates on stop and line pages start collapsed. */
@@ -358,6 +365,9 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 class SettingsRepository(context: Context) {
     private val store = context.applicationContext.settingsStore
 
+    /** The store itself, for Settings → Data → Back up (BackupManager). */
+    internal val backupStore get() = store
+
     /** Every setting, as they change. */
     val snapshots: Flow<SettingsSnapshot> = store.data.map { SettingsSnapshot(it) }
 
@@ -406,6 +416,8 @@ class SettingsRepository(context: Context) {
             mapFollowsTheme = Prefs.MAP_FOLLOWS_THEME.read(p),
             mapRender3dVehicles = Prefs.MAP_RENDER_3D_VEHICLES.read(p),
             map3dBuildings = Prefs.MAP_3D_BUILDINGS.read(p),
+            welcomeDone = Prefs.WELCOME_DONE.read(p),
+            whatsNewSeen = Prefs.WHATS_NEW_SEEN.read(p),
             stopDisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.read(p),
             stopDisruptionsCollapsed = Prefs.STOP_DISRUPTIONS_COLLAPSED.read(p),
             ptvDevIdOverride = Prefs.PTV_DEV_ID.read(p),

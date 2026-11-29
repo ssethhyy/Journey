@@ -7,6 +7,23 @@ All notable changes to Journey are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Welcome screens the first time you open Journey.** A few animated steps: what Journey does, allowing location
+  and notifications (with why), choosing the theme and bar style, and some tips to finish. Every step after the
+  first can be skipped. The logo spins if you drag it round.
+- **What's new after an update.** The first time Journey opens after an update, a sheet shows that version's release
+  notes from GitHub (or a short list of highlights for a build that isn't a release). People updating from an older
+  version get this instead of the welcome screens.
+- **App icon shortcuts.** Long-press Journey's icon to plan a trip home or to work, open a favourite stop on the map,
+  or go straight to Nearby or Search. They follow your saved places and favourites.
+- **Back up and restore everything.** Settings → *Data* → *Back up everything* saves your settings, favourites,
+  places, commutes, For You layout, mykis and fares to one file; *Restore from a backup* puts them back (on a new phone,
+  say). API keys and tokens are never put in the file, and restoring keeps the ones already on the phone.
+- **A liquid ripple when a myki is read or a trip is logged.** The sheet ripples like water from the top, on
+  Android 13 and later (not when animations are turned off).
+- **A pulsing live dot.** Live times and live locations show a dot with a soft pulse (an animation from Open
+  Transit, by Aston Bolwell).
+- **Animated chips.** The map's *Nearby* button and the empty Favourites *Nearby* button cycle through train, tram
+  and bus icons.
 - **"Time to leave" alert while you track a service.** From where you are and how long the walk to the stop takes
   (at an ordinary pace, with a minute to spare), Journey tells you when to set off. It alerts once per service, and
   not when you're already at the stop. Turn it off in Settings → *Live tracking*.

@@ -88,6 +88,7 @@ import com.ssethhyy.journey.ui.theme.JourneyTheme
 class MainActivity : ComponentActivity() {
     /** A stop opened from the home-screen widget, consumed by [JourneyRoot]. */
     private val widgetStop = mutableStateOf<StopDetailKey?>(null)
+    private val shortcut = mutableStateOf<com.ssethhyy.journey.shortcuts.ShortcutAction?>(null)
 
     /** Set when Essentials opens Journey's island settings. */
     private val openIsland = mutableStateOf(false)
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
 
         widgetStop.value = stopFromIntent(intent)
+        shortcutFromIntent(intent)
         if (isIslandSettingsIntent(intent)) openIsland.value = true
         mykiCardFromIntent(intent)?.let { openMykiCard.value = it }
         val container = appContainer
@@ -129,6 +131,8 @@ class MainActivity : ComponentActivity() {
                     container = container,
                     pendingStop = widgetStop.value,
                     onPendingConsumed = { widgetStop.value = null },
+                    pendingShortcut = shortcut.value,
+                    onShortcutConsumed = { shortcut.value = null },
                     openIslandSettings = openIsland.value,
                     onIslandSettingsOpened = { openIsland.value = false },
                     openMykiCardId = openMykiCard.value,
@@ -163,11 +167,20 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         showUpdateIfAsked(intent)
         stopFromIntent(intent)?.let { widgetStop.value = it }
+        shortcutFromIntent(intent)
         if (isIslandSettingsIntent(intent)) openIsland.value = true
         mykiCardFromIntent(intent)?.let { openMykiCard.value = it }
     }
 
     /** The myki card a low-balance notification was tapped for. */
+    /** A long-press shortcut from the app icon (AppShortcuts). */
+    private fun shortcutFromIntent(intent: Intent?) {
+        com.ssethhyy.journey.shortcuts.AppShortcuts.actionFrom(intent)?.let {
+            shortcut.value = it
+            com.ssethhyy.journey.shortcuts.AppShortcuts.reportUsed(this, intent)
+        }
+    }
+
     private fun mykiCardFromIntent(intent: Intent?): String? =
         intent?.getStringExtra(com.ssethhyy.journey.data.myki.MykiNotifier.EXTRA_MYKI_CARD_ID)
 
@@ -216,6 +229,8 @@ fun JourneyRoot(
     container: AppContainer,
     pendingStop: StopDetailKey? = null,
     onPendingConsumed: () -> Unit = {},
+    pendingShortcut: com.ssethhyy.journey.shortcuts.ShortcutAction? = null,
+    onShortcutConsumed: () -> Unit = {},
     openIslandSettings: Boolean = false,
     onIslandSettingsOpened: () -> Unit = {},
     openMykiCardId: String? = null,
@@ -242,6 +257,21 @@ fun JourneyRoot(
             navigator.open(pendingStop)
             onPendingConsumed()
         }
+    }
+
+    // A long-press shortcut from the app icon.
+    LaunchedEffect(pendingShortcut) {
+        val action = pendingShortcut ?: return@LaunchedEffect
+        when (action) {
+            com.ssethhyy.journey.shortcuts.ShortcutAction.Nearby -> navigator.goToTab(com.ssethhyy.journey.ui.navigation.HomeTab.MAP)
+            com.ssethhyy.journey.shortcuts.ShortcutAction.Search -> navigator.openSearch()
+            is com.ssethhyy.journey.shortcuts.ShortcutAction.PlanTo -> {
+                val place = container.placesRepository.places.first().firstOrNull { it.id == action.placeId }
+                if (place != null) navigator.planTo(place.toPlanLocation()) else navigator.goToTab(com.ssethhyy.journey.ui.navigation.HomeTab.PLAN)
+            }
+            is com.ssethhyy.journey.shortcuts.ShortcutAction.OpenStop -> navigator.openStop(action.stop)
+        }
+        onShortcutConsumed()
     }
 
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
@@ -333,6 +363,8 @@ fun JourneyRoot(
             com.ssethhyy.journey.ui.screens.favourites.FavouritePickerHost()
             // What's new in an available update, with the button to install it.
             com.ssethhyy.journey.ui.screens.settings.UpdateSheetHost()
+            // The welcome screens on first launch, and "What's new" after an update.
+            com.ssethhyy.journey.ui.screens.welcome.WelcomeHost()
         }
     }
 }

@@ -437,3 +437,13 @@ No test needs a device, the internet or real keys.
   Mapbox token and a `release` signing config.
 - Release builds use R8 and resource shrinking. They're signed with the release keystore from `.env`, or with the
   debug key when none is set. Debug builds use the `.dev` application id suffix.
+
+## Welcome, shortcuts and backup
+
+`WelcomeHost` (drawn over everything in `MainActivity`) shows the welcome screens when `WelcomeLogic.showWelcome`
+(not done, and nothing set up yet) and "What's new" once per version after that (`WHATS_NEW_SEEN`), with GitHub's notes
+for the version or built-in highlights. It's on only when `AppContainer.showWelcome` is (the real app, not tests).
+`AppShortcuts` keeps the launcher's dynamic shortcuts in step with saved places and favourites (`JourneyApp`), and
+`MainActivity` hands a shortcut's action to the navigator. `BackupManager` writes every preferences store to one typed
+JSON file (`BackupCodec`) and restores it, leaving API keys and tokens out of the file and in place on the phone.
+`LiquidRipple` runs an AGSL displacement shader over a container (Android 13+) for the myki read and trip logged moments.

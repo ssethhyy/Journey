@@ -58,6 +58,8 @@ class AppContainer(
     credentialsOverride: PtvCredentials? = null,
     /** False where no GPU surface exists (Robolectric), so the map shows its placeholder. */
     val mapRenderingEnabled: Boolean = true,
+    /** The welcome screens on first launch and "What's new" after an update. Off unless the real app asks (tests). */
+    val showWelcome: Boolean = false,
     plannerBaseUrl: String = PlannerApi.DEFAULT_BASE_URL,
     githubBaseUrl: String = com.ssethhyy.journey.data.update.GitHubReleasesApi.DEFAULT_BASE_URL,
     crowdingBaseUrl: String = com.ssethhyy.journey.data.crowding.CrowdingApi.DEFAULT_BASE_URL,
@@ -104,6 +106,22 @@ class AppContainer(
     val mykiRepository = com.ssethhyy.journey.data.myki.MykiRepository(context)
     val fareConfigRepository = com.ssethhyy.journey.data.fare.FareConfigRepository(context)
     val journeyRepository = JourneyRepository(PlannerApi(plannerBaseUrl))
+
+    /** Back up and restore everything set up in the app (Settings → Data). Store names are as saved on the phone. */
+    val backupManager by lazy {
+        com.ssethhyy.journey.data.backup.BackupManager(
+            stores = mapOf(
+                "journey_settings" to settingsRepository.backupStore,
+                "journey_favourites" to favouritesRepository.backupStore,
+                "journey_places" to placesRepository.backupStore,
+                "journey_commutes" to commuteRepository.backupStore,
+                "for_you" to forYouRepository.backupStore,
+                "journey_myki" to mykiRepository.backupStore,
+                "journey_fares" to fareConfigRepository.backupStore,
+            ),
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
     val trackingManager = TrackingManager(context.applicationContext)
     val mykiManager = com.ssethhyy.journey.data.myki.MykiManager(
         mykiRepository,
@@ -225,6 +243,7 @@ open class JourneyApp : Application() {
         container = createContainer()
         HapticUtil.initialize(this)
         keepWidgetInSync()
+        keepShortcutsInSync()
         if (container.mapRenderingEnabled) limitMapCache()
 
         // Keep runtime-configurable values (haptics, Mapbox token override) in sync with settings.
@@ -253,6 +272,18 @@ open class JourneyApp : Application() {
         }
     }
 
+    /** Long-press shortcuts on the app icon follow your home, work and favourites (AppShortcuts). */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun keepShortcutsInSync() {
+        container.appScope.launch {
+            kotlinx.coroutines.flow.combine(container.placesRepository.places, container.favouritesRepository.favourites) { places, favourites -> places to favourites }
+                .debounce(1_000)
+                .collect { (places, favourites) ->
+                    runCatching { com.ssethhyy.journey.shortcuts.AppShortcuts.refresh(this@JourneyApp, places, favourites) }
+                }
+        }
+    }
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private fun keepWidgetInSync() {
         // Refresh the widget whenever the set of favourites (or their nicknames/order) changes.
@@ -276,7 +307,7 @@ open class JourneyApp : Application() {
     }
 
     /** Overridden in tests to point the app at a fake PTV server. */
-    protected open fun createContainer(): AppContainer = AppContainer(this)
+    protected open fun createContainer(): AppContainer = AppContainer(this, showWelcome = true)
 
     private companion object {
         /** 200 MB of map tiles: Melbourne and the trips you take, without filling the phone. */

@@ -210,6 +210,14 @@ All notable changes to Journey are documented here. The format follows
   a picked stop, the pinch now zooms around it frame by frame as your fingers move, so it never leaves the middle,
   instead of zooming around your fingers and sliding back once you let go. Double-tapping zooms in and a two-finger
   tap zooms out around it too, and a twist of the fingers still rotates the map.
+- **Following a service keeps following it.** Whether there was a live position to follow was only checked once,
+  when the service opened, so a position that was missing or a little old at that moment left the map on the line
+  for the whole trip, with no *Follow* button, even once the train, tram or bus showed up. The map now follows the
+  live position whenever there is one: by default, and after tapping *Follow*. A short gap between live updates no
+  longer stops it, and if the position goes for good the line is shown until it comes back. Following also no
+  longer stalls after a pinch.
+- **My location follows you.** After tapping *My location* the map keeps you in the middle as you move, anywhere
+  on the map (not just with Nearby open), until you drag the map; pinches zoom around you.
 - **The first drag after focusing moves the map again.** Dragging just after *My location* (or with a stop picked)
   used to slide straight back, so it took a second drag to explore.
 - **A service's live position no longer disappears.** A feed position between three and five minutes old could

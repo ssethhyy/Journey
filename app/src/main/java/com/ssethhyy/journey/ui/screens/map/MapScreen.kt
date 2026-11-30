@@ -146,6 +146,9 @@ private val ControlRowHeight = 48.dp
 /** Enough stops for the Nearby panel at full screen (everything within the search radius in the city). */
 const val NEARBY_MAX_STOPS = 100
 
+/** How long a live position can be missing before the map stops following it (live data comes every 10 seconds). */
+private const val LIVE_GAP_MS = 25_000L
+
 @OptIn(FlowPreview::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
@@ -197,10 +200,27 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     var stopFocus by remember { mutableStateOf(false) }
     // A finger is moving the map: the camera holds off until it lifts, so it doesn't fight the gesture.
     var mapGesture by remember { mutableStateOf(false) }
-    // Whether the trip has a live position to follow (known once its panel has loaded).
-    var tripHasLive by remember(tripRequest) { mutableStateOf(false) }
+    // Whether the trip has a live position to follow. It comes from the trip layer's live marker the whole time the
+    // trip is open (not just when its panel first loads), so a position that turns up later is followed too; a gap
+    // in the live data has to last a while before it counts, so following doesn't drop out between updates.
+    // Like tripFollow, one state for the map's lifetime, reset for each trip: the follow loop is started once, so a
+    // state made fresh for each trip would leave it reading the one from before (always empty), and not following.
+    var tripHasLive by remember { mutableStateOf(false) }
     // Where the trip layer draws the vehicle, many times a second; only read by the follow loop, never in composition.
-    val tripVehicle = remember(tripRequest) { mutableStateOf<Point?>(null) }
+    val tripVehicle = remember { mutableStateOf<Point?>(null) }
+    val tripVehicleShown by remember { androidx.compose.runtime.derivedStateOf { tripVehicle.value != null } }
+    LaunchedEffect(tripRequest) {
+        tripHasLive = false
+        tripVehicle.value = null
+    }
+    LaunchedEffect(tripRequest, tripVehicleShown) {
+        if (tripVehicleShown) {
+            tripHasLive = true
+        } else if (tripHasLive) {
+            kotlinx.coroutines.delay(LIVE_GAP_MS)
+            tripHasLive = false
+        }
+    }
     val rouletteRequest by container.rouletteRequest.collectAsStateWithLifecycle()
     // A line opened from search or a stop: drawn on the map with its stops in a panel.
     val mapLine by MapLineRequests.route.collectAsStateWithLifecycle()
@@ -238,6 +258,8 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     val locating by vm.locating.collectAsStateWithLifecycle()
     var hasCenteredOnUser by rememberSaveable { mutableStateOf(false) }
     var followingUser by remember { mutableStateOf(false) }
+    // Where the map's location puck is, updated as you move; followed after "My location" until the map is dragged.
+    val puckPoint = remember { mutableStateOf<Point?>(null) }
 
     // ---- Layout measurements ---------------------------------------------------------
     val density = LocalDensity.current
@@ -462,6 +484,8 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
         tripMode -> tripFollow && tripHasLive
         selectedStop != null -> true
         nearbyVisible -> nearbyFullProgress == 0f
+        // "My location" anywhere on the map: keep you in the middle as you move.
+        followingUser -> true
         else -> false
     }
     val tilt: Float = when {
@@ -486,7 +510,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 // frame), so a drag that ends the focus never puts the old subject back in the middle.
                 tripFollowing.value -> tripVehicle.value?.takeIf { tripFollow }
                 stopPoint.value != null -> stopPoint.value?.takeIf { stopFocus }
-                else -> userPoint.value?.takeIf { followingUser }
+                else -> if (followingUser) puckPoint.value ?: userPoint.value else null
             }
             // A gesture ending re-emits, so what the map is focused on is put back in the middle after a pinch.
             listOf(drivingState.value && !mapGesture, subject, liveTop.value, liveBottom.value, tiltState.value, mapGesture)
@@ -537,7 +561,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
     val snapZoom = when {
         tripMode -> (tripFollow && tripHasLive) || (!tripFollow && tripLineFocus)
         selectedStop != null -> stopFocus
-        overlay == MapOverlay.NEARBY -> followingUser
+        followingUser -> true
         else -> false
     }
     val snapZoomState = androidx.compose.runtime.rememberUpdatedState(snapZoom)
@@ -633,6 +657,9 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                         lastAngle = angle
                     }
                 } while (event.changes.any { it.pressed })
+                // The map's drag was cancelled when the gesture was taken from it, and it may never say that drag
+                // ended: let the camera go again, or it would stay paused and stop following.
+                if (pinching || doubleTap) mapGesture = false
                 val quick = endedAt - startedAt < 300
                 when {
                     doubleTap -> {
@@ -662,6 +689,15 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
             doubleTouchToZoomOutEnabled = !snapZoom
             quickZoomEnabled = !snapZoom
         }
+    }
+
+    // Following, but the live position has gone (for longer than a gap between updates): show the line until it
+    // comes back, when the follow loop flies to the vehicle again.
+    LaunchedEffect(tripRequest, tripHasLive) {
+        if (tripRequest == null || tripHasLive || !tripFollow || tripFitPoints.size < 2) return@LaunchedEffect
+        val camera = fitCamera(tripFitPoints) ?: return@LaunchedEffect
+        flyingUntil = System.currentTimeMillis() + 900
+        viewportState.flyTo(camera, MapAnimationOptions.mapAnimationOptions { duration(900) })
     }
 
     // "Show the line" (or no live position): fit the trip from your stop to the end. Dragging the map off the vehicle
@@ -828,6 +864,9 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 }
 
                 // ---- Location puck ---------------------------------------------------
+                MapEffect(Unit) { mapView ->
+                    mapView.location.addOnIndicatorPositionChangedListener { puckPoint.value = it }
+                }
                 MapEffect(locationEnabled) { mapView ->
                     mapView.location.updateSettings {
                         enabled = locationEnabled
@@ -1054,13 +1093,10 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     onProgress = { tripProgress = it },
                     onLoaded = { points, vehicle ->
                         tripFitPoints = points
-                        tripHasLive = vehicle != null
-                        if (vehicle == null) {
-                            tripFollow = false
-                            tripLineFocus = true
-                        }
-                        // Following starts at the vehicle (the follow loop flies there); otherwise show the line.
-                        if (!tripFollow && points.size > 1) {
+                        if (vehicle != null) tripHasLive = true
+                        // Following starts at the vehicle (the follow loop flies there). With no live position yet the
+                        // line is shown, but following stays on, so the map flies to the vehicle once it turns up.
+                        if (!(tripFollow && tripHasLive) && points.size > 1) {
                             fitCamera(points)?.let { camera -> viewportState.flyTo(camera, MapAnimationOptions.mapAnimationOptions { duration(900) }) }
                         }
                     },

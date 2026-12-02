@@ -245,6 +245,7 @@ object SettingsCatalog {
                 Prefs.POSITION_ANCHOR, "Live position is from the", Sym.NearMe, label = { it.label },
                 describe = { "The carriages are placed with the ${it.label.lowercase()} of the train at its live position" },
             ),
+            Toggle(Prefs.MAP_INFRASTRUCTURE, "Crossings and bridges", Sym.Warning, "Level crossings, bridges, tunnels, footbridges and low clearances on the map"),
         )
 
         SettingsCategory.WIDGET -> listOf(

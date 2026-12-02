@@ -96,6 +96,8 @@ class AppContainer(
         runCatching { ptvApi.run(runRef, routeType).run }.getOrNull()
     }
 
+    /** Level crossings, bridges and the like, from the map data bundled with the app (read once, when first needed). */
+    val infrastructure by lazy { com.ssethhyy.journey.data.infra.InfrastructureRepository(context.applicationContext) }
     val placesRepository = PlacesRepository(context)
     val forYouRepository = com.ssethhyy.journey.data.foryou.ForYouRepository(context) { settingsRepository.current().forYouNearby }
     val weatherRepository = com.ssethhyy.journey.data.weather.WeatherRepository(

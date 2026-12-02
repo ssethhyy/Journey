@@ -52,6 +52,12 @@ each service's own terms when you run it with your own keys.
 - **[Transitous](https://transitous.org)** (MOTIS), a community-run journey planner built on open transit
   feeds and OpenStreetMap. No key is needed. Please keep request volume modest.
 - **Mapbox** map tiles. Map data © Mapbox, © OpenStreetMap contributors.
+- **OpenStreetMap** data, © OpenStreetMap contributors, available under the
+  [Open Database Licence (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Journey bundles a small extract
+  for Victoria (level crossings and their gates, railway and tram bridges, tunnels, footbridges, underpasses, roads over
+  the railway and low clearances) as `app/src/main/assets/infrastructure.json`, made with the Overpass API. That file
+  is a derived database under the ODbL: if you share it or a changed version, keep this attribution and share it under
+  the same licence.
 - **Fare information** (prices, caps, discounts, public holidays) is entered by hand from
   [Transport Victoria's published fares](https://transport.vic.gov.au) and may be out of date. See
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#fares) for how to update it.

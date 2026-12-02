@@ -885,6 +885,9 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                         vm.selectByKey(key)
                     }
                 }
+
+                // ---- Level crossings, bridges and the like ---------------------------
+                InfrastructureLayer(modes = state.modes)
             }
         } else {
             MissingTokenCard()

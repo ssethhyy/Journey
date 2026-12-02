@@ -171,12 +171,6 @@ fun TripMapLayer(
         mutableStateOf(false)
     }
 
-    // Reports the drawn position to the map, so the camera can follow the vehicle.
-    val reportVehicle = androidx.compose.runtime.rememberUpdatedState(onVehicleMoved)
-    LaunchedEffect(markerPoint, markerVisible) {
-        androidx.compose.runtime.snapshotFlow { markerPoint.value?.takeIf { markerVisible.value } }
-            .collect { reportVehicle.value(it) }
-    }
 
     val frontDistance = remember(runRef, mode) {
         mutableStateOf<Double?>(null)
@@ -831,6 +825,22 @@ fun TripMapLayer(
 
         consist = createTrainConsist(),
     )
+
+    // Reports where the camera should aim (the train's front or middle, per Settings) so the map can follow it.
+    val reportVehicle = androidx.compose.runtime.rememberUpdatedState(onVehicleMoved)
+    val cameraOffset = rememberCameraOffsetMeters(mode, feedLabel.value, current.vehicle)
+    val currentRoute = androidx.compose.runtime.rememberUpdatedState(route)
+    LaunchedEffect(markerPoint, markerVisible) {
+        androidx.compose.runtime.snapshotFlow {
+            if (!markerVisible.value) {
+                null
+            } else {
+                val s = frontDistance.value
+                val r = currentRoute.value
+                if (s != null && r != null && cameraOffset.value != 0.0) r.path.pointAt(s + cameraOffset.value) else markerPoint.value
+            }
+        }.collect { reportVehicle.value(it) }
+    }
 
     val carriagesShown = CarriagePillsLayer(
         enabled = !renderTrain3d && markerVisible.value && route != null,

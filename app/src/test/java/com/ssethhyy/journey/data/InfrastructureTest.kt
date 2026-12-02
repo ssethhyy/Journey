@@ -105,4 +105,16 @@ class InfrastructureTest {
         assertTrue(BoomGateText.body(clear).contains("No trains"))
         assertEquals(0L, clear.leaveEarlierSeconds)
     }
+
+    @Test
+    fun oneMarkerPerCrossingNotOnePerEntrance() {
+        val pathEast = InfraFeature(InfraKind.PEDESTRIAN_CROSSING, -37.8002, 145.0004, "", 0.0, InfraFlags.GATES)
+        val pathWest = InfraFeature(InfraKind.PEDESTRIAN_CROSSING, -37.8002, 144.9996, "", 0.0, InfraFlags.GATES)
+        val far = InfraFeature(InfraKind.PEDESTRIAN_CROSSING, -37.810, 145.0, "", 0.0, 0)
+        val shown = InfraSelection.dedupe(listOf(pathEast, gated, pathWest, footbridge, far))
+        assertEquals(listOf(gated, footbridge, far).toSet(), shown.toSet())
+        // A switched-off group isn't shown at all.
+        val noCrossings = InfraSelection.visible(index, -37.81, 144.99, -37.79, 145.01, 15.0, setOf(TransportMode.TRAIN), setOf(com.ssethhyy.journey.data.infra.InfraGroup.CROSSINGS))
+        assertEquals(listOf(footbridge), noCrossings)
+    }
 }

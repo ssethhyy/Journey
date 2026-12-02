@@ -245,7 +245,15 @@ object SettingsCatalog {
                 Prefs.POSITION_ANCHOR, "Live position is from the", Sym.NearMe, label = { it.label },
                 describe = { "The carriages are placed with the ${it.label.lowercase()} of the train at its live position" },
             ),
+            Choice(
+                Prefs.CAMERA_ANCHOR, "Follow the train's", Sym.NearMe, label = { it.label },
+                describe = { "While following a service, the map keeps the ${it.label.lowercase()} of the train in the middle" },
+            ),
             Toggle(Prefs.MAP_INFRASTRUCTURE, "Crossings and bridges", Sym.Warning, "Level crossings, bridges, tunnels, footbridges and low clearances on the map"),
+            Toggle(Prefs.MAP_INFRA_CROSSINGS, "Level crossings", Sym.Warning, "Road and pedestrian crossings of the railway", enabled = { it[Prefs.MAP_INFRASTRUCTURE] }, disabledReason = "Crossings and bridges are off"),
+            Toggle(Prefs.MAP_INFRA_BRIDGES, "Bridges and tunnels", Sym.Train, "Railway and tram bridges, tunnels and roads over the railway", enabled = { it[Prefs.MAP_INFRASTRUCTURE] }, disabledReason = "Crossings and bridges are off"),
+            Toggle(Prefs.MAP_INFRA_WALKWAYS, "Footbridges and underpasses", Sym.DirectionsWalk, "Ways over and under the railway on foot", enabled = { it[Prefs.MAP_INFRASTRUCTURE] }, disabledReason = "Crossings and bridges are off"),
+            Toggle(Prefs.MAP_INFRA_CLEARANCES, "Low clearances", Sym.Warning, "Height limits that matter to buses and coaches", enabled = { it[Prefs.MAP_INFRASTRUCTURE] }, disabledReason = "Crossings and bridges are off"),
         )
 
         SettingsCategory.WIDGET -> listOf(

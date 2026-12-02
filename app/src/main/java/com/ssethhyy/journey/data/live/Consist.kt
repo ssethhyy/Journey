@@ -33,6 +33,12 @@ enum class PositionAnchor(val label: String, val fraction: Double) {
     BACK("Back", 1.0),
 }
 
+/** What the camera keeps in the middle while following a service. */
+enum class CameraAnchor(val label: String) {
+    FRONT("Front"),
+    MIDDLE("Middle"),
+}
+
 /** A vehicle as carriages, front first. */
 data class Consist(
     /** Each carriage's length, metres, front first. */

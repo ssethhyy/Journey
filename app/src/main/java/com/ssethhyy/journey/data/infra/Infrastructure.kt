@@ -62,6 +62,24 @@ enum class InfraKind(val code: Int, val title: String, val crossesRailAtGrade: B
     }
 }
 
+/** Groups of features that can be switched off on the map separately. */
+enum class InfraGroup(val label: String) {
+    CROSSINGS("Level and pedestrian crossings"),
+    BRIDGES("Bridges and tunnels"),
+    WALKWAYS("Footbridges and underpasses"),
+    CLEARANCES("Low clearances"),
+    ;
+
+    companion object {
+        fun of(kind: InfraKind): InfraGroup = when (kind) {
+            InfraKind.LEVEL_CROSSING, InfraKind.PEDESTRIAN_CROSSING, InfraKind.RAIL_CROSSING -> CROSSINGS
+            InfraKind.RAIL_BRIDGE, InfraKind.TRAM_BRIDGE, InfraKind.TUNNEL, InfraKind.ROAD_BRIDGE -> BRIDGES
+            InfraKind.FOOTBRIDGE, InfraKind.UNDERPASS -> WALKWAYS
+            InfraKind.LOW_CLEARANCE -> CLEARANCES
+        }
+    }
+}
+
 object InfraFlags {
     /** Boom gates or gates close it. */
     const val GATES = 1

@@ -194,6 +194,12 @@ object Prefs {
     val MAP_INFRASTRUCTURE = BoolPref("map_infrastructure", true)
     /** Allow for boom gates on the way to the stop, in journeys and the time to leave. */
     val BOOM_GATES = BoolPref("boom_gates", true)
+    val MAP_INFRA_CROSSINGS = BoolPref("map_infra_crossings", true)
+    val MAP_INFRA_BRIDGES = BoolPref("map_infra_bridges", true)
+    val MAP_INFRA_WALKWAYS = BoolPref("map_infra_walkways", true)
+    val MAP_INFRA_CLEARANCES = BoolPref("map_infra_clearances", true)
+    /** What the camera keeps in the middle while following a service: the front of the train or its middle. */
+    val CAMERA_ANCHOR = EnumPref("camera_anchor", com.ssethhyy.journey.data.live.CameraAnchor.FRONT, com.ssethhyy.journey.data.live.CameraAnchor.entries)
 
     // Welcome and What's new
     val WELCOME_DONE = BoolPref("welcome_done", false)
@@ -321,6 +327,11 @@ data class AppSettings(
     val positionAnchor: com.ssethhyy.journey.data.live.PositionAnchor = Prefs.POSITION_ANCHOR.default,
     val mapInfrastructure: Boolean = Prefs.MAP_INFRASTRUCTURE.default,
     val boomGates: Boolean = Prefs.BOOM_GATES.default,
+    val mapInfraCrossings: Boolean = Prefs.MAP_INFRA_CROSSINGS.default,
+    val mapInfraBridges: Boolean = Prefs.MAP_INFRA_BRIDGES.default,
+    val mapInfraWalkways: Boolean = Prefs.MAP_INFRA_WALKWAYS.default,
+    val mapInfraClearances: Boolean = Prefs.MAP_INFRA_CLEARANCES.default,
+    val cameraAnchor: com.ssethhyy.journey.data.live.CameraAnchor = Prefs.CAMERA_ANCHOR.default,
     val welcomeDone: Boolean = Prefs.WELCOME_DONE.default,
     val whatsNewSeen: String = Prefs.WHATS_NEW_SEEN.default,
     /** Which alerts count as worth showing on stop and line pages; the rest wait behind the expanded list. */
@@ -434,6 +445,11 @@ class SettingsRepository(context: Context) {
             positionAnchor = Prefs.POSITION_ANCHOR.read(p),
             mapInfrastructure = Prefs.MAP_INFRASTRUCTURE.read(p),
             boomGates = Prefs.BOOM_GATES.read(p),
+            mapInfraCrossings = Prefs.MAP_INFRA_CROSSINGS.read(p),
+            mapInfraBridges = Prefs.MAP_INFRA_BRIDGES.read(p),
+            mapInfraWalkways = Prefs.MAP_INFRA_WALKWAYS.read(p),
+            mapInfraClearances = Prefs.MAP_INFRA_CLEARANCES.read(p),
+            cameraAnchor = Prefs.CAMERA_ANCHOR.read(p),
             welcomeDone = Prefs.WELCOME_DONE.read(p),
             whatsNewSeen = Prefs.WHATS_NEW_SEEN.read(p),
             stopDisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.read(p),

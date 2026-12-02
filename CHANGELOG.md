@@ -28,7 +28,11 @@ All notable changes to Journey are documented here. The format follows
   crossings of the line, railway and tram bridges, tunnels, footbridges, underpasses, roads over the railway, railway
   crossings and low clearances (for buses and coaches) show as small icons once you zoom in. Tap one for what it is.
   The mode chips filter them. The data comes from OpenStreetMap and is bundled with the app, so it shows at once and
-  offline. Turn it off in Settings → *Map* → *Crossings and bridges*.
+  offline. Turn it off in Settings → *Map* → *Crossings and bridges*, or switch off level crossings, bridges and
+  tunnels, footbridges and underpasses, or low clearances on their own. Each place shows one marker: a road crossing
+  and the footpath crossings either side of it show as one.
+- **Follow the front or the middle of the train.** Settings → *Map* → *Follow the train's* chooses what the map keeps
+  in the middle while following a service.
 - **Allowing for boom gates.** When the walk to your first service goes through a level crossing with gates, the
   journey shows a card: when trains (either way) are likely to have the gates down as you get there, how long you'd
   wait, so how much earlier to leave, and a footbridge or underpass nearby that avoids it. While you track a service,

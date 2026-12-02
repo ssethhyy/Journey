@@ -81,12 +81,57 @@ internal fun infraMinZoom(kind: InfraKind): Double = when (kind) {
 
 /** Which features to show for the map's view. Pure, so it can be tested. */
 object InfraSelection {
-    fun visible(index: InfraIndex, south: Double, west: Double, north: Double, east: Double, zoom: Double, modes: Set<TransportMode>, limit: Int = 700): List<InfraFeature> =
-        index.inBox(south, west, north, east)
-            .asSequence()
-            .filter { zoom >= infraMinZoom(it.kind) && it.kind.modes.any(modes::contains) }
-            .take(limit)
-            .toList()
+    /** Features of one group closer than this are the same place (a road crossing and the footpaths either side). */
+    const val SAME_PLACE_M = 70.0
+
+    fun visible(
+        index: InfraIndex,
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        zoom: Double,
+        modes: Set<TransportMode>,
+        hidden: Set<com.ssethhyy.journey.data.infra.InfraGroup> = emptySet(),
+        limit: Int = 700,
+    ): List<InfraFeature> {
+        val candidates = index.inBox(south, west, north, east)
+            .filter { zoom >= infraMinZoom(it.kind) && it.kind.modes.any(modes::contains) && com.ssethhyy.journey.data.infra.InfraGroup.of(it.kind) !in hidden }
+        return dedupe(candidates).take(limit)
+    }
+
+    /**
+     * One marker per place: a feature of the same group within [SAME_PLACE_M] of one already kept is dropped, keeping
+     * the most telling one (a road level crossing over the pedestrian crossings beside it, gated over ungated).
+     */
+    fun dedupe(features: List<InfraFeature>): List<InfraFeature> {
+        val priority = compareBy<InfraFeature>(
+            { it.kind != InfraKind.LEVEL_CROSSING },
+            { !it.hasGates },
+            { it.name.isBlank() },
+        )
+        val cell = SAME_PLACE_M / 111_000.0
+        val kept = HashMap<Pair<Int, Int>, MutableList<InfraFeature>>()
+        val out = ArrayList<InfraFeature>()
+        for (f in features.sortedWith(priority)) {
+            val ci = kotlin.math.floor(f.latitude / cell).toInt()
+            val cj = kotlin.math.floor(f.longitude / cell).toInt()
+            val group = com.ssethhyy.journey.data.infra.InfraGroup.of(f.kind)
+            val clash = (ci - 1..ci + 1).any { i ->
+                (cj - 2..cj + 2).any { j ->
+                    kept[i to j]?.any {
+                        com.ssethhyy.journey.data.infra.InfraGroup.of(it.kind) == group &&
+                            com.ssethhyy.journey.utils.GeoUtils.haversineMeters(it.latitude, it.longitude, f.latitude, f.longitude) < SAME_PLACE_M
+                    } == true
+                }
+            }
+            if (!clash) {
+                kept.getOrPut(ci to cj) { mutableListOf() } += f
+                out += f
+            }
+        }
+        return out
+    }
 }
 
 private fun iconId(kind: InfraKind, gated: Boolean) = "journey-infra-${kind.name.lowercase()}${if (gated) "-gated" else ""}"
@@ -151,7 +196,13 @@ private fun addImages(style: Style, context: Context) {
 internal fun InfrastructureLayer(modes: Set<TransportMode>) {
     val container = LocalContext.current.appContainer
     val settings by container.settingsRepository.settings.collectAsState(initial = AppSettings())
-    if (!settings.mapInfrastructure) {
+    val hiddenGroups = buildSet {
+        if (!settings.mapInfraCrossings) add(com.ssethhyy.journey.data.infra.InfraGroup.CROSSINGS)
+        if (!settings.mapInfraBridges) add(com.ssethhyy.journey.data.infra.InfraGroup.BRIDGES)
+        if (!settings.mapInfraWalkways) add(com.ssethhyy.journey.data.infra.InfraGroup.WALKWAYS)
+        if (!settings.mapInfraClearances) add(com.ssethhyy.journey.data.infra.InfraGroup.CLEARANCES)
+    }
+    if (!settings.mapInfrastructure || hiddenGroups.size == com.ssethhyy.journey.data.infra.InfraGroup.entries.size) {
         MapEffect(Unit) { mapView -> mapView.mapboxMap.style?.let(::removeInfraLayer) }
         return
     }
@@ -161,7 +212,7 @@ internal fun InfrastructureLayer(modes: Set<TransportMode>) {
     val idx = index ?: return
 
     // Keyed on the mode chips too, so changing them shows what they now include.
-    MapEffect(idx, modes) { mapView ->
+    MapEffect(idx, modes, hiddenGroups) { mapView ->
         selected = null
         val map = mapView.mapboxMap
         val style = map.awaitStyle()
@@ -190,7 +241,7 @@ internal fun InfrastructureLayer(modes: Set<TransportMode>) {
 
         fun refresh() {
             val bounds = map.coordinateBoundsForCamera(map.cameraState.toCameraOptions())
-            val features = InfraSelection.visible(idx, bounds.south(), bounds.west(), bounds.north(), bounds.east(), map.cameraState.zoom, modes)
+            val features = InfraSelection.visible(idx, bounds.south(), bounds.west(), bounds.north(), bounds.east(), map.cameraState.zoom, modes, hiddenGroups)
             shown.value = features
             val collection = FeatureCollection.fromFeatures(
                 features.mapIndexed { i, f ->

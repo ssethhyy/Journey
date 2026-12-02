@@ -197,6 +197,25 @@ internal fun CarriagePillsLayer(
     return show
 }
 
+/**
+ * How far along the line from the live position the camera should aim: the train's front (from where Settings say
+ * the live position is on the train) or its middle.
+ */
+@Composable
+internal fun rememberCameraOffsetMeters(mode: TransportMode, feedLabel: String?, vehicle: VehicleInfo?): State<Double> {
+    val container = LocalContext.current.appContainer
+    val settings by container.settingsRepository.settings.collectAsState(initial = AppSettings())
+    val consist = remember(settings.consistSource, mode, feedLabel, vehicle) {
+        ConsistResolver.resolve(settings.consistSource, mode, feedLabel, vehicle?.id, vehicle?.description)
+    }
+    val front = consist.length * settings.positionAnchor.fraction
+    val offset = when (settings.cameraAnchor) {
+        com.ssethhyy.journey.data.live.CameraAnchor.FRONT -> front
+        com.ssethhyy.journey.data.live.CameraAnchor.MIDDLE -> front - consist.length / 2
+    }
+    return rememberUpdatedState(offset)
+}
+
 /** Points along the line from [from] to [to] metres, close enough together to follow curves. */
 private fun sample(path: PathModel, from: Double, to: Double): List<Point> {
     val a = from.coerceIn(0.0, path.length)

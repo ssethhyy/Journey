@@ -98,6 +98,8 @@ class AppContainer(
 
     /** Level crossings, bridges and the like, from the map data bundled with the app (read once, when first needed). */
     val infrastructure by lazy { com.ssethhyy.journey.data.infra.InfrastructureRepository(context.applicationContext) }
+    /** When trains are likely to close a crossing's boom gates. */
+    val boomGates by lazy { com.ssethhyy.journey.data.infra.BoomGateRepository(ptvRepository) }
     val placesRepository = PlacesRepository(context)
     val forYouRepository = com.ssethhyy.journey.data.foryou.ForYouRepository(context) { settingsRepository.current().forYouNearby }
     val weatherRepository = com.ssethhyy.journey.data.weather.WeatherRepository(

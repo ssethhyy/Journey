@@ -271,6 +271,10 @@ object SettingsCatalog {
                 "While you track a service, an alert when it's time to set off, from where you are and how long the walk takes",
             ),
             Toggle(
+                Prefs.BOOM_GATES, "Allow for boom gates", Sym.Warning,
+                "When you have to cross the railway on the way, leave earlier if trains (either way) are likely to close the gates",
+            ),
+            Toggle(
                 Prefs.TRACKING_PACE, "How fast to go", Sym.DirectionsWalk,
                 "On the live notification: a leisurely walk, a brisk walk, a jog or a run, from where you are and the time left",
             ),

@@ -125,6 +125,8 @@ class TrackingService : Service() {
         val stopAlertsShown = mutableSetOf<String>()
         val leaveAlertsShown = mutableSetOf<String>()
         var here: com.ssethhyy.journey.data.location.LatLng? = null
+        // Boom gates you'd have to cross on the way to your stop, and how long they'd likely hold you up.
+        var gates: com.ssethhyy.journey.data.infra.BoomGateAdvice? = null
         var journey = (target as? TrackingTarget.Trip)?.let { container.journeyRepository.journey(it.journeyId) }
 
         while (scope.isActive) {
@@ -146,6 +148,11 @@ class TrackingService : Service() {
                 here = if ((settings.trackingPace || settings.trackingLeaveAlert) && container.locationProvider.hasPermission() &&
                     boarding(target, departure, journey, now) != null
                 ) runCatching { container.locationProvider.currentLocation() }.getOrNull() ?: here else null
+                gates = if (settings.boomGates && settings.trackingLeaveAlert) {
+                    val h = here
+                    val b = boarding(target, departure, journey, now)
+                    if (h != null && b != null) runCatching { boomGates(h, b, now) }.getOrNull() else null
+                } else null
             }
             // "Get off here": once per ride, when you're close to the stop or it's about to arrive.
             if (target is TrackingTarget.Trip) journey?.let { j -> checkStopAlert(j, now, stopAlertsShown) }
@@ -160,12 +167,15 @@ class TrackingService : Service() {
             val status = if (settings.trackingPace && !baseStatus.finished && board != null && distance != null) {
                 baseStatus.copy(pace = PaceLogic.pace(distance, board.departs, now))
             } else baseStatus
-            // "Time to leave": once per service, when an ordinary walk from here would only just make it.
+            // "Time to leave": once per service, when an ordinary walk from here would only just make it, allowing for
+            // boom gates on the way when trains are likely to have them down as you get there.
+            val gateWait = gates?.leaveEarlierSeconds ?: 0L
             if (settings.trackingLeaveAlert && board != null && distance != null && distance >= PaceLogic.AT_STOP_METERS &&
-                board.key !in leaveAlertsShown && now.isBefore(board.departs) && !now.isBefore(PaceLogic.leaveAt(distance, board.departs).minusSeconds(15))
+                board.key !in leaveAlertsShown && now.isBefore(board.departs) &&
+                !now.isBefore(PaceLogic.leaveAt(distance, board.departs).minusSeconds(15 + gateWait))
             ) {
                 leaveAlertsShown += board.key
-                notifyLeave(board, distance)
+                notifyLeave(board, distance, gates?.takeIf { gateWait > 0 })
             }
             if (status != lastStatus) {
                 // Taps on the wrist of the phone: leaving now needs you; arriving is a small "well done".
@@ -208,8 +218,25 @@ class TrackingService : Service() {
             }
     }
 
+    /**
+     * The gated level crossing you'd use between [here] and the stop, if there is one, with the likely wait when you
+     * reach it (setting off when an ordinary walk would only just make it).
+     */
+    private suspend fun boomGates(here: com.ssethhyy.journey.data.location.LatLng, board: Boarding, now: Instant): com.ssethhyy.journey.data.infra.BoomGateAdvice? {
+        val container = appContainer
+        val index = container.infrastructure.index()
+        val from = com.ssethhyy.journey.data.planner.GeoPoint(here.latitude, here.longitude)
+        val to = com.ssethhyy.journey.data.planner.GeoPoint(board.latitude, board.longitude)
+        val crossing = com.ssethhyy.journey.data.infra.BoomGateLogic.likelyCrossing(from, to, index) ?: return null
+        val distance = com.ssethhyy.journey.utils.GeoUtils.haversineMeters(here.latitude, here.longitude, board.latitude, board.longitude)
+        val toCrossing = com.ssethhyy.journey.utils.GeoUtils.haversineMeters(here.latitude, here.longitude, crossing.latitude, crossing.longitude)
+        val setOff = maxOf(now, PaceLogic.leaveAt(distance, board.departs))
+        val reach = setOff.plusSeconds((PaceLogic.walkingMeters(toCrossing) / PaceLogic.WALKING_SPEED).toLong())
+        return container.boomGates.advise(crossing, reach, index, now)
+    }
+
     /** "Leave now": a separate alert, since it needs you to act. */
-    private fun notifyLeave(board: Boarding, distance: Double) {
+    private fun notifyLeave(board: Boarding, distance: Double, gates: com.ssethhyy.journey.data.infra.BoomGateAdvice? = null) {
         if (!manager.canPostNotifications()) return
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(LEAVE_CHANNEL_ID) == null) {
@@ -228,7 +255,10 @@ class TrackingService : Service() {
         val notification = Notification.Builder(this, LEAVE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_tracking)
             .setContentTitle("Leave now for the ${board.label}")
-            .setContentText("About ${PaceLogic.walkMinutes(distance)} min walk to ${board.stopName} · leaves ${com.ssethhyy.journey.utils.TimeFormatter.clock(board.departs)}")
+            .setContentText(
+                "About ${PaceLogic.walkMinutes(distance)} min walk to ${board.stopName} · leaves ${com.ssethhyy.journey.utils.TimeFormatter.clock(board.departs)}" +
+                    (gates?.let { g -> " · allowing ${((g.waitSeconds + 30) / 60).coerceAtLeast(1)} min for the boom gates${g.crossing.name.takeIf { it.isNotBlank() }?.let { " at $it" } ?: ""}" } ?: ""),
+            )
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)

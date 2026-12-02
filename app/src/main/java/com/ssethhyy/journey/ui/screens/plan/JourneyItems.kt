@@ -148,6 +148,7 @@ fun LazyListScope.journeyItems(
     onOpenStop: (JourneyLeg, Boolean) -> Unit,
 ) {
     item(key = "summary") { JourneySummary(journey, now, updatedAt, refreshing, onRefresh) }
+    item(key = "boom_gates") { BoomGateCard(journey) }
     item(key = "steps_label") { SectionLabel("Steps") }
     val legs = journey.legs
     itemsIndexed(legs, key = { index, leg -> "leg-$index-${leg.kind}" }) { index, leg ->

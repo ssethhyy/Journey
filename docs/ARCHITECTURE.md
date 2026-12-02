@@ -25,6 +25,9 @@ A guided tour of how Journey is put together, for contributors. For setup and ke
 - [UI system](#ui-system)
 - [Testing](#testing)
 - [Build notes](#build-notes)
+- [Live position stream, speed and carriages](#live-position-stream-speed-and-carriages)
+- [Infrastructure and boom gates](#infrastructure-and-boom-gates)
+- [Map stops layer](#map-stops-layer)
 
 ## Overview
 
@@ -196,7 +199,7 @@ The trip screen requests a run's stopping pattern with `expand=All`, which inclu
   within about 90 m) and `TripProgress.bestPath` picks the route geopath that fits the stops.
 - `TripProgress.window` shortens the stop list around you and the vehicle.
 - `TripMap` draws the route, stops and an animated vehicle marker. Positions older than five minutes (or past
-  their expiry) are ignored. The pattern refreshes every 10 s, with the route line fetched only once.
+  their expiry) are ignored. The pattern refreshes every 30 s (the position itself streams in; see below), with the route line fetched only once.
 - Not every service shares its position, so the screen degrades to timetable and live-prediction times.
 
 ## Journeys on maps
@@ -330,7 +333,7 @@ and the service posts a high-priority "time to leave" notification once per boar
 ## Live positions (GTFS Realtime)
 
 `PtvRepository.stoppingPattern` asks `CrowdingRepository.vehicleFor` for the vehicle in Transport Victoria's GTFS
-Realtime feed (cached for 20 s). It matches by vehicle id first, then the nearest vehicle to PTV's position or to the
+Realtime feed (read through `GtfsFeedHub`, up to 20 s old). It matches by vehicle id first, then the nearest vehicle to PTV's position or to the
 timetable's expected position. That position replaces PTV's `vehiclePosition`, with its `recordedAt` taken from the
 feed's timestamp, whenever the feed's is live (`LivePositionRule`: under five minutes old). PTV's position is only
 the backup. When the feed's position is used, `LivePrediction` re-predicts every stop still ahead: the
@@ -447,3 +450,55 @@ for the version or built-in highlights. It's on only when `AppContainer.showWelc
 `MainActivity` hands a shortcut's action to the navigator. `BackupManager` writes every preferences store to one typed
 JSON file (`BackupCodec`) and restores it, leaving API keys and tokens out of the file and in place on the phone.
 `LiquidRipple` runs an AGSL displacement shader over a container (Android 13+) for the myki read and trip logged moments.
+
+## Live position stream, speed and carriages
+
+`data.live` follows a tracked service live. `GtfsFeedHub` is the one reader of each GTFS Realtime vehicle positions
+feed: reads never overlap (a read already on its way is shared), one-off readers (crowding, `PtvRepository`) take a
+read up to 20 s old, and `watch(feed)` is a shared flow that learns the feed's period from its header timestamps and
+asks again half a second before the next one is due, then every 1.5 s until it appears (`FeedRhythm`), so a new
+position is in hand within a second or two of publication at two or three requests per cycle. `LiveVehicles.fixes`
+merges that with PTV's `/v3/runs/{ref}/route_type/{type}` (small; every 12 s) into dated `LiveFix`es, passing on only
+ones newer than the last (`LiveFixRules`); the feed's vehicle is matched by PTV's carriage or fleet numbers, else the
+nearest to the last fix within a radius that grows with its age.
+
+`TripMapLayer` (Aston's motion model) is fed from that stream by `LiveFixesEffect`, with each fix's age given so the
+model dates it exactly when it was recorded (`motionModelAgeSeconds`). `TripViewModel.watchLive` follows the same
+stream while the trip panel or page is open: `LiveSpeedEstimator` measures speed along the line through the stops,
+`LiveEta.apply` predicts the stops ahead (delay at the fix's own time, the next stop refined by distance, speed and
+braking, never before the timetable), and `LivePlacement` moves an old fix on by speed and the predicted times
+(`LiveDeadReckoning`) for the live cards. The whole pattern refreshes every 30 s.
+
+`CarriagePillsLayer` draws the vehicle as its `Consist` (from `ConsistResolver`: the feed's carriage numbers, PTV's
+numbers or description, or the typical vehicle; Metro carriage number ranges give the fleet) along Aston's `PathModel`,
+placed from the live position by `PositionAnchor` (`CarriageLayout.spans`). A `GlideFollower` (critically damped
+spring with the target's speed fed forward) smooths the model's distance, and the GeoJSON source is updated about 30
+times a second. Widths come from a zoom expression (exaggerated when zoomed out); round caps are inset so carriages
+don't touch.
+
+## Infrastructure and boom gates
+
+`data.infra` reads `assets/infrastructure.json` (an OpenStreetMap extract for Victoria, ODbL; see
+THIRD_PARTY_NOTICES.md) once into an `InfraIndex` (cells of 0.01°). Each item is a kind, position, name, the railway's
+bearing at a crossing and flags (gates, lights, regional). The file is rebuilt with an Overpass script: level and
+pedestrian crossings on active railways (their parent railway gives the bearing, their parent road the name; untagged
+Metro crossings are taken as gated), railway crossings, rail and tram bridges (merged within 60 m), tunnels,
+footbridges and underpasses near the railway, roads over the railway in Melbourne, and clearances under 4.3 m.
+
+`InfrastructureLayer` hands the map only what's on screen at a useful zoom (`InfraSelection`), as icon blips drawn
+from vector drawables, filtered by the mode chips; a tap shows a `ViewAnnotation` callout.
+
+`BoomGateLogic`: a journey's walks before a service are checked for crossings within 18 m of the path
+(`crossingsOnPath`); while tracking, `likelyCrossing` uses the side of the railway (from the crossing's bearing) you
+and the stop are on, picking the crossing nearest the straight walk unless a footbridge or underpass is as near.
+`BoomGateRepository.advise` takes departures at the nearest station ahead and behind along the railway: a run at both
+passes at its share of the running time between them (`passBetween`), a run at one could be going either way. Gates
+close 30 s before a train (55 s within 350 m of a station) until it has cleared plus 10 s; overlapping closures are
+merged and the wait at your arrival gives how much earlier to leave. `BoomGateCard` shows it on journeys;
+`TrackingService` brings *Time to leave* forward by it.
+
+## Map stops layer
+
+`StopDotsLayer` draws every stop from one GeoJSON source (built off the main thread when the stops change) with a
+circle layer, and the picked stop with a second layer whose filter is the only thing that changes on a pick. Taps are
+resolved with `queryRenderedFeatures`.

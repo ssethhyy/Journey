@@ -7,6 +7,34 @@ All notable changes to Journey are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Much better live tracking.** A tracked service's position now comes from Transport Victoria's GTFS Realtime feed
+  first, with PTV's position read alongside and used whenever it's newer. The feed is regenerated about every 30
+  seconds; Journey learns its rhythm and asks for the next one just as it's due, so a new position arrives within a
+  second or two of being published instead of up to half a minute later. Every position carries the time it was
+  recorded, and the map's motion model is now told that time, so it places the vehicle where it really was and moves
+  it on from there.
+- **Real speed, and better arrival times.** Speed is measured from those dated positions along the service's line,
+  and smoothed. How late a service is running is worked out at the moment its position was recorded (no longer
+  counting the position's age as delay), and the next stop's time is refined from the distance left and the speed,
+  allowing for braking into the platform. Between live positions the trip page shows where the service probably is
+  now, moved on by its speed and the predicted times, marked as estimated.
+- **Carriages on the map.** Zoom in on a tracked train, tram or bus and it's drawn as its carriages, to scale along
+  the track, round the curves, with a white nose at the front. They glide with the train (a spring fed by the train's
+  own speed, so no lag or jumps). How many carriages and how long comes from the live feed's carriage numbers (a
+  6-car Siemens, a 7-car HCMT, an E-class tram), PTV's description, or what usually runs; choose in Settings → *Map*
+  → *Carriages from*. *Live position is from the* says whether the position is the front, middle or back of the train
+  (front by default), and the carriages are placed to match. Turn them off with *Carriages on the map*.
+- **Crossings, bridges and tunnels on the map.** Level crossings (red with boom gates, orange without), pedestrian
+  crossings of the line, railway and tram bridges, tunnels, footbridges, underpasses, roads over the railway, railway
+  crossings and low clearances (for buses and coaches) show as small icons once you zoom in. Tap one for what it is.
+  The mode chips filter them. The data comes from OpenStreetMap and is bundled with the app, so it shows at once and
+  offline. Turn it off in Settings → *Map* → *Crossings and bridges*.
+- **Allowing for boom gates.** When the walk to your first service goes through a level crossing with gates, the
+  journey shows a card: when trains (either way) are likely to have the gates down as you get there, how long you'd
+  wait, so how much earlier to leave, and a footbridge or underpass nearby that avoids it. While you track a service,
+  the *Time to leave* alert comes that much earlier when you'd have to cross the railway at gates to reach your stop,
+  and says so. Trains both ways are worked out from the stations either side of the crossing. Turn it off in
+  Settings → *Live tracking* → *Allow for boom gates*.
 - **Welcome screens the first time you open Journey.** A few animated steps: what Journey does, allowing location
   and notifications (with why), choosing the theme and bar style, and some tips to finish. Every step after the
   first can be skipped. The logo spins if you drag it round.
@@ -112,6 +140,10 @@ All notable changes to Journey are documented here. The format follows
   that stop, and undo puts back exactly the one you removed.
 
 ### Changed
+- **The map is faster.** Stops are drawn by one map layer instead of thousands of separate markers, and picking a
+  stop no longer rebuilds them all. A tracked service no longer re-downloads its whole stopping pattern every 10
+  seconds (only its live position streams in, from one shared feed reader), and the trip page refreshes the pattern
+  every 30 seconds instead of 10. Release builds no longer spend time on debug logging.
 - **Loading looks the same everywhere: the Material 3 Expressive loading indicator.** Pull to refresh, the refresh
   buttons and every loading screen now show the morphing shape inside a circle, instead of the older circular
   spinners and the pull-to-refresh arrow.

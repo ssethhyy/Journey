@@ -17,7 +17,6 @@
 package com.ssethhyy.journey.data.crowding
 
 import com.ssethhyy.journey.data.model.TransportMode
-import com.ssethhyy.journey.data.repository.TtlCache
 import com.ssethhyy.journey.utils.GeoUtils
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -62,7 +61,10 @@ class CrowdingApi(
 ) {
     suspend fun hasKey(): Boolean = !keyProvider().isNullOrBlank()
 
-    suspend fun vehicles(feed: CrowdingFeed): List<RtVehicle> {
+    suspend fun vehicles(feed: CrowdingFeed): List<RtVehicle> = this.feed(feed).vehicles
+
+    /** The whole feed, with the time it was generated. */
+    suspend fun feed(feed: CrowdingFeed): RtFeed {
         val key = keyProvider()?.trim()?.takeIf { it.isNotEmpty() } ?: throw CrowdingException.MissingKey()
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/opendata/public-transport/gtfs/realtime/v1/${feed.path}/vehicle-positions")
@@ -83,7 +85,7 @@ class CrowdingApi(
                 !it.isSuccessful -> throw CrowdingException.Network("HTTP ${it.code}")
             }
             val bytes = it.body?.bytes() ?: ByteArray(0)
-            return GtfsRealtime.parseVehicles(bytes)
+            return GtfsRealtime.parseFeed(bytes)
         }
     }
 
@@ -162,9 +164,11 @@ object CrowdingMatcher {
     }
 }
 
-class CrowdingRepository(private val api: CrowdingApi) {
-    // Shared by crowding and live positions; short enough that a tracked vehicle stays current.
-    private val cache = TtlCache<CrowdingFeed, List<RtVehicle>>(ttlMs = 20_000L, maxEntries = 8, minForceAgeMs = 10_000L)
+class CrowdingRepository(
+    private val api: CrowdingApi,
+    /** Shared by crowding and live positions, which keeps a tracked vehicle's feed current. */
+    val feeds: com.ssethhyy.journey.data.live.GtfsFeedHub = com.ssethhyy.journey.data.live.GtfsFeedHub(api),
+) {
 
     suspend fun isConfigured(): Boolean = api.hasKey()
 
@@ -172,7 +176,7 @@ class CrowdingRepository(private val api: CrowdingApi) {
         if (!api.hasKey()) return CrowdingResult.NotConfigured
         val feed = CrowdingFeed.forMode(mode)
         val vehicles = try {
-            cache.getOrLoad(feed, force) { api.vehicles(feed) }
+            feeds.vehicles(feed, maxAgeMs = if (force) 10_000L else 20_000L)
         } catch (e: CrowdingException.MissingKey) {
             return CrowdingResult.NotConfigured
         } catch (e: CrowdingException.Unauthorized) {
@@ -192,7 +196,7 @@ class CrowdingRepository(private val api: CrowdingApi) {
     suspend fun vehicleFor(mode: TransportMode, runVehicleId: String?, near: Pair<Double, Double>?, radiusMeters: Double = CrowdingMatcher.NEAREST_METERS): RtVehicle? {
         if (!api.hasKey()) return null
         val feed = CrowdingFeed.forMode(mode)
-        val vehicles = runCatching { cache.getOrLoad(feed) { api.vehicles(feed) } }.getOrNull() ?: return null
+        val vehicles = runCatching { feeds.vehicles(feed) }.getOrNull() ?: return null
         val wanted = CrowdingMatcher.tokens(runVehicleId)
         if (wanted.isNotEmpty()) vehicles.firstOrNull { v -> v.allIds.any { it in wanted } }?.let { return it }
         val point = near ?: return null
@@ -204,5 +208,5 @@ class CrowdingRepository(private val api: CrowdingApi) {
             ?.first
     }
 
-    fun clearCache() = cache.clear()
+    fun clearCache() = feeds.clear()
 }

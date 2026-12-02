@@ -186,6 +186,10 @@ object Prefs {
     val MAP_MODES = ModesPref("map_modes")
     val MAP_RENDER_3D_VEHICLES = BoolPref("map_render_3d_vehicles", false)
     val MAP_3D_BUILDINGS = BoolPref("map_3d_buildings", true)
+    /** A tracked service drawn as its carriages along the track. */
+    val MAP_CARRIAGES = BoolPref("map_carriages", true)
+    val CONSIST_SOURCE = EnumPref("consist_source", com.ssethhyy.journey.data.live.ConsistSource.AUTO, com.ssethhyy.journey.data.live.ConsistSource.entries)
+    val POSITION_ANCHOR = EnumPref("position_anchor", com.ssethhyy.journey.data.live.PositionAnchor.FRONT, com.ssethhyy.journey.data.live.PositionAnchor.entries)
 
     // Welcome and What's new
     val WELCOME_DONE = BoolPref("welcome_done", false)
@@ -308,6 +312,9 @@ data class AppSettings(
     val mapRender3dVehicles: Boolean = Prefs.MAP_RENDER_3D_VEHICLES.default,
     /** 3D buildings on the Map tab. */
     val map3dBuildings: Boolean = Prefs.MAP_3D_BUILDINGS.default,
+    val mapCarriages: Boolean = Prefs.MAP_CARRIAGES.default,
+    val consistSource: com.ssethhyy.journey.data.live.ConsistSource = Prefs.CONSIST_SOURCE.default,
+    val positionAnchor: com.ssethhyy.journey.data.live.PositionAnchor = Prefs.POSITION_ANCHOR.default,
     val welcomeDone: Boolean = Prefs.WELCOME_DONE.default,
     val whatsNewSeen: String = Prefs.WHATS_NEW_SEEN.default,
     /** Which alerts count as worth showing on stop and line pages; the rest wait behind the expanded list. */
@@ -416,6 +423,9 @@ class SettingsRepository(context: Context) {
             mapFollowsTheme = Prefs.MAP_FOLLOWS_THEME.read(p),
             mapRender3dVehicles = Prefs.MAP_RENDER_3D_VEHICLES.read(p),
             map3dBuildings = Prefs.MAP_3D_BUILDINGS.read(p),
+            mapCarriages = Prefs.MAP_CARRIAGES.read(p),
+            consistSource = Prefs.CONSIST_SOURCE.read(p),
+            positionAnchor = Prefs.POSITION_ANCHOR.read(p),
             welcomeDone = Prefs.WELCOME_DONE.read(p),
             whatsNewSeen = Prefs.WHATS_NEW_SEEN.read(p),
             stopDisruptionLevel = Prefs.STOP_DISRUPTION_LEVEL.read(p),

@@ -42,7 +42,8 @@ object LivePrediction {
         val stops = pattern.stops
         val points = stops.map { it.stop.latitude to it.stop.longitude }
         val progress = TripProgress.locate(points, vehicle.latitude, vehicle.longitude)?.takeIf(TripProgress::isOnRoute) ?: return pattern
-        val delay = delaySeconds(stops, progress, now) ?: return pattern
+        // How late it was when the position was recorded: measuring against now would count the position's age as delay.
+        val delay = delaySeconds(stops, progress, vehicle.recordedAt?.takeIf { !it.isAfter(now) } ?: now) ?: return pattern
         val firstAhead = progress.atIndex?.plus(1) ?: (progress.afterIndex + 1)
         return pattern.copy(
             stops = stops.mapIndexed { index, ps ->

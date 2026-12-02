@@ -286,6 +286,11 @@ data class StopDetailsResponse(
 )
 
 @Serializable
+data class RunResponse(
+    val run: RunDto? = null,
+)
+
+@Serializable
 data class RouteResponse(
     val route: RouteDto? = null,
 )

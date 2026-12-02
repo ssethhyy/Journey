@@ -167,6 +167,13 @@ class PtvApi(
         DisruptionsResponse.serializer(),
     )
 
+    /** Just a run, with its vehicle and live position: much lighter than its whole stopping pattern. */
+    suspend fun run(runRef: String, routeType: Int): RunResponse = get(
+        "/v3/runs/${encodePath(runRef)}/route_type/$routeType",
+        listOf("expand" to "VehiclePosition", "expand" to "VehicleDescriptor"),
+        RunResponse.serializer(),
+    )
+
     suspend fun pattern(runRef: String, routeType: Int, stopId: Int?, includeGeopath: Boolean = true): DeparturesResponse = get(
         "/v3/pattern/run/${encodePath(runRef)}/route_type/$routeType",
         buildList {

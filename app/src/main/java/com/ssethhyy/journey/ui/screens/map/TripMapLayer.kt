@@ -120,8 +120,7 @@ private fun createTrainConsist() = listOf(
 // Vehicle freshness
 // =================================================================================================
 
-@Suppress("UnusedReceiverParameter")
-private fun VehiclePosition.reportedAgeSeconds(): Double? = null
+private fun VehiclePosition.reportedAgeSeconds(): Double? = motionModelAgeSeconds(recordedAt)
 
 // =================================================================================================
 // Composable
@@ -510,84 +509,12 @@ fun TripMapLayer(
     // Fixed live position polling
     // =====================================================================
 
-    LaunchedEffect(
-        runRef,
-        mode,
-        tracker,
-    ) {
-
-        while (isActive) {
-
-            // Always poll at a fixed 10-second interval.
-            // Prediction and animation are handled separately by the tracker.
-
-            delay(LIVE_REFRESH_MS)
-
-            val sentSec = modelNowSeconds()
-
-            val result = withContext(Dispatchers.IO) {
-
-                runCatching {
-
-                    container.ptvRepository.stoppingPattern(
-                        runRef,
-                        mode,
-                        withPath = false,
-                    )
-                }
-            }
-
-            val recvSec = modelNowSeconds()
-
-            val fresh = result.getOrElse { error ->
-
-                Log.w(
-                    "TripMapLayer",
-                    "Live position refresh failed",
-                    error,
-                )
-
-                continue
-            }
-
-            val pos = fresh.vehiclePosition
-
-            if (pos == null) {
-
-                Log.d(
-                    "TripMapLayer",
-                    "Live response contained no vehicle position",
-                )
-
-                continue
-            }
-
-            vehicle = pos
-
-            val accepted = tracker.onFix(
-                lat = pos.latitude,
-                lon = pos.longitude,
-                servedSec = (sentSec + recvSec) / 2.0,
-                reportedAgeSec = pos.reportedAgeSeconds(),
-            )
-
-            if (accepted) {
-
-                Log.d(
-                    "TripMapLayer",
-                    "Accepted GPS sample: " +
-                        "lat=${pos.latitude} " +
-                        "lon=${pos.longitude}",
-                )
-
-            } else {
-
-                Log.d(
-                    "TripMapLayer",
-                    "GPS response unchanged; tracker retained prediction",
-                )
-            }
-        }
+    // Live fixes as soon as they're published (GTFS Realtime first, PTV alongside), each dated when it was recorded.
+    val feedLabel = remember(runRef, mode) { mutableStateOf<String?>(null) }
+    LiveFixesEffect(runRef, mode, pattern = { pattern }) { fix ->
+        vehicle = fix.toVehiclePosition()
+        fix.vehicleLabel?.let { feedLabel.value = it }
+        tracker.onFix(fix.latitude, fix.longitude, modelNowSeconds(), motionModelAgeSeconds(fix.recordedAt))
     }
 
     // =====================================================================
@@ -905,6 +832,16 @@ fun TripMapLayer(
         consist = createTrainConsist(),
     )
 
+    val carriagesShown = CarriagePillsLayer(
+        enabled = !renderTrain3d && markerVisible.value && route != null,
+        mode = mode,
+        path = route?.path,
+        liveMeters = frontDistance,
+        zoom = mapZoom,
+        feedLabel = feedLabel.value,
+        vehicle = current.vehicle,
+    )
+
     LiveVehicleAnnotation(
 
         mode = mode,
@@ -913,7 +850,7 @@ fun TripMapLayer(
 
         visible = markerVisible,
 
-        enabled = !renderTrain3d,
+        enabled = !renderTrain3d && !carriagesShown,
     )
 }
 

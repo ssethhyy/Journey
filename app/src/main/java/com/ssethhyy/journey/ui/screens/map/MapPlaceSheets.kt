@@ -269,6 +269,8 @@ fun MapTripSheet(
     var step by rememberSaveable(request.runRef) { mutableStateOf(SheetStep.OPEN) }
     var showAllStops by rememberSaveable(request.runRef) { mutableStateOf(false) }
     AutoRefreshEffect(enabled = true, intervalMs = com.ssethhyy.journey.ui.screens.trip.TRIP_REFRESH_MS) { vm.load() }
+    // The live position, speed and times, the moment each new position is published.
+    androidx.compose.runtime.LaunchedEffect(vm) { vm.watchLive() }
     val pattern = state.dataOrNull
 
     // Closing goes back to the stop the departure was tapped on; Back also goes back to the tab it came from.

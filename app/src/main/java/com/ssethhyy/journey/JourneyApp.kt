@@ -90,6 +90,12 @@ class AppContainer(
             baseUrl = crowdingBaseUrl,
         ),
     )
+
+    /** A tracked service's live position: GTFS Realtime first, PTV's run alongside, newest fix only. */
+    val liveVehicles = com.ssethhyy.journey.data.live.LiveVehicles(crowdingRepository.feeds) { runRef, routeType ->
+        runCatching { ptvApi.run(runRef, routeType).run }.getOrNull()
+    }
+
     val placesRepository = PlacesRepository(context)
     val forYouRepository = com.ssethhyy.journey.data.foryou.ForYouRepository(context) { settingsRepository.current().forYouNearby }
     val weatherRepository = com.ssethhyy.journey.data.weather.WeatherRepository(

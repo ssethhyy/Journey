@@ -33,6 +33,8 @@ data class RtVehicle(
     val occupancy: Occupancy,
     val percentage: Int?,
     val carriages: List<RtCarriage>,
+    /** Speed in metres a second, when the feed sends it (Position.speed; Victoria's feeds don't yet). */
+    val speedMs: Float? = null,
 ) {
     /** Every name this vehicle goes by, normalised, for matching against PTV's vehicle id. */
     val allIds: Set<String>
@@ -44,6 +46,9 @@ data class RtVehicle(
             }
         }
 }
+
+/** A whole feed: when it was generated (FeedHeader.timestamp, in epoch seconds) and its vehicles. */
+data class RtFeed(val headerSec: Long?, val vehicles: List<RtVehicle>)
 
 object GtfsRealtime {
     private class Reader(private val bytes: ByteArray, start: Int = 0, private val end: Int = bytes.size) {
@@ -114,20 +119,36 @@ object GtfsRealtime {
     }
 
     /** Parses a FeedMessage and returns its vehicle entities. */
-    fun parseVehicles(bytes: ByteArray): List<RtVehicle> {
+    fun parseVehicles(bytes: ByteArray): List<RtVehicle> = parseFeed(bytes).vehicles
+
+    /**
+     * Parses a FeedMessage: its header's timestamp (when the feed was generated, which says when the next one is due)
+     * and its vehicle entities.
+     */
+    fun parseFeed(bytes: ByteArray): RtFeed {
         val vehicles = mutableListOf<RtVehicle>()
+        var header: Long? = null
         runCatching {
             val feed = Reader(bytes)
             while (feed.hasMore) {
                 val tag = feed.varint().toInt()
-                if (tag ushr 3 == 2 && tag and 7 == 2) {
-                    runCatching { entity(feed.message()) }.getOrNull()?.let(vehicles::add)
-                } else {
-                    feed.skip(tag and 7)
+                when {
+                    tag ushr 3 == 1 && tag and 7 == 2 -> header = runCatching { headerTimestamp(feed.message()) }.getOrNull()
+                    tag ushr 3 == 2 && tag and 7 == 2 -> runCatching { entity(feed.message()) }.getOrNull()?.let(vehicles::add)
+                    else -> feed.skip(tag and 7)
                 }
             }
         }
-        return vehicles
+        return RtFeed(header, vehicles)
+    }
+
+    private fun headerTimestamp(r: Reader): Long? {
+        var ts: Long? = null
+        while (r.hasMore) {
+            val tag = r.varint().toInt()
+            if (tag ushr 3 == 3 && tag and 7 == 0) ts = r.varint() else r.skip(tag and 7)
+        }
+        return ts
     }
 
     private fun entity(r: Reader): RtVehicle? {
@@ -148,6 +169,7 @@ object GtfsRealtime {
         var lat: Double? = null
         var lon: Double? = null
         var bearing: Float? = null
+        var speed: Float? = null
         var timestamp: Long? = null
         var occupancy = Occupancy.UNKNOWN
         var percentage: Int? = null
@@ -174,6 +196,7 @@ object GtfsRealtime {
                             pt ushr 3 == 1 && pt and 7 == 5 -> lat = p.float().toDouble()
                             pt ushr 3 == 2 && pt and 7 == 5 -> lon = p.float().toDouble()
                             pt ushr 3 == 3 && pt and 7 == 5 -> bearing = p.float()
+                            pt ushr 3 == 5 && pt and 7 == 5 -> speed = p.float()
                             else -> p.skip(pt and 7)
                         }
                     }
@@ -196,7 +219,7 @@ object GtfsRealtime {
                 else -> r.skip(wire)
             }
         }
-        return RtVehicle(id, label, plate, tripId, routeId, lat, lon, bearing, timestamp, occupancy, percentage, carriages)
+        return RtVehicle(id, label, plate, tripId, routeId, lat, lon, bearing, timestamp, occupancy, percentage, carriages, speed?.takeIf { it.isFinite() && it >= 0f })
     }
 
     private fun carriage(r: Reader): RtCarriage {

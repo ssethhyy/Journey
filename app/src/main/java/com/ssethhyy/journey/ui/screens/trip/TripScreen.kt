@@ -104,6 +104,7 @@ import com.ssethhyy.journey.utils.TimeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class TripViewModel(private val container: AppContainer, private val runRef: String, private val mode: TransportMode) : ViewModel() {
@@ -114,9 +115,13 @@ class TripViewModel(private val container: AppContainer, private val runRef: Str
     private val _crowding = MutableStateFlow<CrowdingUi>(CrowdingUi.Idle)
     val crowding: StateFlow<CrowdingUi> = _crowding.asStateFlow()
     private val _speedKmh = MutableStateFlow<Double?>(null)
-    /** How fast the vehicle is going, from its last two live positions (null until there are two). */
+    /** How fast the vehicle is going, measured along its line from its dated live positions (null until two). */
     val speedKmh: StateFlow<Double?> = _speedKmh.asStateFlow()
-    private var lastFix: VehiclePosition? = null
+    private val speed = com.ssethhyy.journey.data.live.LiveSpeedEstimator()
+    /** The newest live fix from the live stream, so a pattern refresh never puts an older position back. */
+    private var latestFix: com.ssethhyy.journey.data.live.LiveFix? = null
+    private var watchers = 0
+    private var liveJob: kotlinx.coroutines.Job? = null
 
     init {
         load()
@@ -131,17 +136,70 @@ class TripViewModel(private val container: AppContainer, private val runRef: Str
             val fresh = container.ptvRepository.stoppingPattern(runRef, mode, withPath = previous == null || previous.path.isEmpty())
             if (previous != null && fresh.path.isEmpty()) fresh.copy(path = previous.path) else fresh
         }
-        _state.value = if (result is LoadState.Error && _state.value is LoadState.Success) _state.value else result
+        _state.value = if (result is LoadState.Error && _state.value is LoadState.Success) {
+            _state.value
+        } else if (result is LoadState.Success) {
+            LoadState.Success(withLive(result.data))
+        } else {
+            result
+        }
         _refreshing.value = false
-        // A new live position (a later recorded time) gives a speed against the one before it.
-        _state.value.dataOrNull?.vehiclePosition?.let { fix ->
-            val previous = lastFix
-            if (previous == null || fix.recordedAt != previous.recordedAt) {
-                if (previous != null) com.ssethhyy.journey.data.model.LiveSpeed.kmh(previous, fix)?.let { _speedKmh.value = it }
-                lastFix = fix
+        (_state.value.dataOrNull)?.let { loadCrowding(it, force = userInitiated) }
+    }
+
+    /**
+     * The pattern with the newest live position (the live stream's, if it's newer than the one PTV's pattern came
+     * with) and the stops ahead predicted from it and the measured speed.
+     */
+    private fun withLive(pattern: StoppingPattern): StoppingPattern {
+        val streamed = latestFix?.toVehiclePosition()
+        val own = pattern.vehiclePosition
+        val position = when {
+            streamed == null -> own
+            own?.recordedAt == null -> streamed
+            streamed.recordedAt!!.isAfter(own.recordedAt) -> streamed
+            else -> own
+        } ?: return pattern
+        own?.let { if (it.recordedAt != null && it !== position) addSpeed(pattern, it, null) }
+        addSpeed(pattern, position, latestFix?.takeIf { it.recordedAt == position.recordedAt }?.speedMs)
+        val live = pattern.copy(vehiclePosition = position)
+        return com.ssethhyy.journey.data.live.LiveEta.apply(live, position, speed.speedMs, java.time.Instant.now())
+    }
+
+    private fun addSpeed(pattern: StoppingPattern, position: VehiclePosition, reported: Double?) {
+        val at = position.recordedAt ?: return
+        val stops = pattern.stops
+        if (stops.size < 2) return
+        val line = com.ssethhyy.journey.data.live.StopLine(stops)
+        val progress = com.ssethhyy.journey.data.model.TripProgress.locate(line.points, position.latitude, position.longitude)
+            ?.takeIf(com.ssethhyy.journey.data.model.TripProgress::isOnRoute) ?: return
+        speed.add(line.distanceOf(progress), at, reported)
+        speed.speedMs?.let { _speedKmh.value = it * 3.6 }
+    }
+
+    /**
+     * Follows the live position stream while something on screen is collecting this (the map's trip panel, the trip
+     * page): each new fix updates the position, the speed and the predicted times at once, between the slower
+     * refreshes of the whole pattern. Shared, so two screens open at once use one stream.
+     */
+    suspend fun watchLive() {
+        watchers++
+        if (liveJob?.isActive != true) {
+            liveJob = viewModelScope.launch {
+                val loaded = state.first { it is LoadState.Success }.dataOrNull ?: return@launch
+                container.liveVehicles.fixes(runRef, mode, loaded.vehicle?.id, loaded.vehiclePosition).collect { fix ->
+                    latestFix = fix
+                    val current = _state.value.dataOrNull ?: return@collect
+                    _state.value = LoadState.Success(withLive(current))
+                }
             }
         }
-        (_state.value.dataOrNull)?.let { loadCrowding(it, force = userInitiated) }
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            watchers--
+            if (watchers <= 0) liveJob?.cancel()
+        }
     }
 
     /** Crowding is a bonus: any failure just changes the card, it never affects the stopping pattern. */
@@ -156,8 +214,11 @@ class TripViewModel(private val container: AppContainer, private val runRef: Str
     }
 }
 
-/** How often the live position and predicted times refresh while the screen is open. */
-private const val LIVE_REFRESH_MS = 10_000L
+/**
+ * How often the whole stopping pattern (PTV's times, disruptions) refreshes while the screen is open. The live position
+ * streams in separately, the moment each one is published, so this can be slower.
+ */
+private const val LIVE_REFRESH_MS = 30_000L
 
 /** What "Track this service" follows for this run, once its stopping pattern has loaded. */
 internal fun tripTrackTarget(runRef: String, mode: TransportMode, fromStopId: Int, title: String, pattern: StoppingPattern?): TrackingTarget.Service? =
@@ -193,6 +254,8 @@ fun TripScreen(key: TripKey) {
     val now by rememberNow()
     var showAllStops by rememberSaveable { mutableStateOf(false) }
     AutoRefreshEffect(enabled = true, intervalMs = LIVE_REFRESH_MS) { vm.load() }
+    // The live position, speed and times, the moment each new position is published.
+    androidx.compose.runtime.LaunchedEffect(vm) { vm.watchLive() }
     // Pulled up out of the map's trip panel: it starts where the panel was scrolled, and dragging down goes back.
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(key.scrollIndex, key.scrollOffset)
     val pullDown = com.ssethhyy.journey.ui.components.rememberPullDownToClose(key.fromMap, navigator::back)
@@ -343,7 +406,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.tripItems(
 ) {
     val stops = data.stops
     val fromIndex = stops.indexOfFirst { it.stop.id == fromStopId }.coerceAtLeast(0)
-    val liveVehicle = data.vehiclePosition?.takeIf { it.isFresh(now) }
+    val lastFix = data.vehiclePosition?.takeIf { it.isFresh(now) }
+    // Between live positions, where it probably is now (moved on by its speed and the predicted times).
+    val liveVehicle = lastFix?.let { com.ssethhyy.journey.data.live.LivePlacement.at(data, it, speedKmh?.div(3.6), now) }
     val progress = liveVehicle
         ?.let { TripProgress.locate(stops.map { s -> s.stop.latitude to s.stop.longitude }, it.latitude, it.longitude) }
         ?.takeIf(TripProgress::isOnRoute)
@@ -364,6 +429,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.tripItems(
                 speedKmh = speedKmh,
                 toYourStop = progress?.let { com.ssethhyy.journey.data.model.LiveDistance.toStop(stops, it, liveVehicle, fromIndex) },
                 now = now,
+                estimated = liveVehicle !== lastFix,
             )
         }
     }
@@ -568,7 +634,7 @@ private fun LiveStatusCard(
 
 /** The live position in numbers: how fast, how long ago it was sent, which way, and how far to your stop. */
 @Composable
-private fun LiveDetailsCard(vehicle: VehiclePosition, speedKmh: Double?, toYourStop: Pair<Double, Int>?, now: Instant) {
+private fun LiveDetailsCard(vehicle: VehiclePosition, speedKmh: Double?, toYourStop: Pair<Double, Int>?, now: Instant, estimated: Boolean = false) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -586,7 +652,9 @@ private fun LiveDetailsCard(vehicle: VehiclePosition, speedKmh: Double?, toYourS
             }
             toYourStop?.let { (meters, count) ->
                 Text(
-                    "${com.ssethhyy.journey.utils.DistanceFormatter.distance(meters)} to your stop · $count ${if (count == 1) "stop" else "stops"} away",
+                    (if (estimated) "About " else "") +
+                        "${com.ssethhyy.journey.utils.DistanceFormatter.distance(meters)} to your stop · $count ${if (count == 1) "stop" else "stops"} away" +
+                        (if (estimated) " (estimated since its last position)" else ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

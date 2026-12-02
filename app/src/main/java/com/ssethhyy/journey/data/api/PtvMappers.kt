@@ -28,6 +28,14 @@ object PtvMappers {
         runCatching { Instant.parse(it) }.getOrNull()
     }
 
+    /** A run's live position, or null when PTV has none (or sends 0,0). */
+    fun vehiclePosition(p: VehiclePositionDto?): VehiclePosition? =
+        if (p?.latitude != null && p.longitude != null && (p.latitude != 0.0 || p.longitude != 0.0)) {
+            VehiclePosition(p.latitude, p.longitude, p.bearing, parseInstant(p.datetimeUtc), parseInstant(p.expiryTime))
+        } else {
+            null
+        }
+
     fun route(dto: RouteDto): Route = Route(
         id = dto.routeId,
         mode = TransportMode.fromRouteType(dto.routeType),
@@ -140,13 +148,7 @@ object PtvMappers {
                 sequence = dto.sequence,
             )
         }.sortedWith(compareBy({ it.sequence }, { it.scheduled }))
-        val position = firstRun?.vehiclePosition?.let { p ->
-            if (p.latitude != null && p.longitude != null && (p.latitude != 0.0 || p.longitude != 0.0)) {
-                VehiclePosition(p.latitude, p.longitude, p.bearing, parseInstant(p.datetimeUtc), parseInstant(p.expiryTime))
-            } else {
-                null
-            }
-        }
+        val position = vehiclePosition(firstRun?.vehiclePosition)
         val routeDto = response.routes.values.firstOrNull()
         val geopaths = routeDto?.geopath.orEmpty().flatMap { it.paths }.map(::parseGeopath).filter { it.size > 1 }
         return StoppingPattern(

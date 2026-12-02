@@ -228,7 +228,23 @@ object SettingsCatalog {
             Choice(Prefs.SEARCH_REGION, "Search and map area", Sym.Search, label = { it.label }),
             Toggle(Prefs.MAP_FOLLOWS_THEME, "Night map in dark theme", Sym.Map, "Switch the map lighting with the app theme"),
             Toggle(Prefs.MAP_3D_BUILDINGS, "3D buildings", Sym.Layers, "Buildings stand up off the map, most visible when it tilts"),
-            Toggle(Prefs.MAP_RENDER_3D_VEHICLES, "Render 3D Vehicles", Sym.ViewInAr, "Some tracked vehicles are displayed as a 3D model in the map view", experimental = true)
+            Toggle(Prefs.MAP_RENDER_3D_VEHICLES, "Render 3D Vehicles", Sym.ViewInAr, "Some tracked vehicles are displayed as a 3D model in the map view", experimental = true),
+            Toggle(Prefs.MAP_CARRIAGES, "Carriages on the map", Sym.Train, "A tracked train, tram or bus is drawn as its carriages, to scale, moving along the track"),
+            Choice(
+                Prefs.CONSIST_SOURCE, "Carriages from", Sym.Tune, label = { it.label },
+                describe = {
+                    when (it) {
+                        com.ssethhyy.journey.data.live.ConsistSource.AUTO -> "The live feed's carriage numbers, then PTV, then what usually runs"
+                        com.ssethhyy.journey.data.live.ConsistSource.LIVE_FEED -> "Carriage numbers from Transport Victoria's live feed"
+                        com.ssethhyy.journey.data.live.ConsistSource.PTV -> "PTV's description of the train"
+                        com.ssethhyy.journey.data.live.ConsistSource.MODEL -> "What usually runs on that mode (six cars for a Metro train)"
+                    }
+                },
+            ),
+            Choice(
+                Prefs.POSITION_ANCHOR, "Live position is from the", Sym.NearMe, label = { it.label },
+                describe = { "The carriages are placed with the ${it.label.lowercase()} of the train at its live position" },
+            ),
         )
 
         SettingsCategory.WIDGET -> listOf(

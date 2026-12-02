@@ -87,15 +87,11 @@ import com.mapbox.maps.extension.compose.ComposeMapInitOptions
 import com.mapbox.maps.extension.compose.MapEffect
 import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
-import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotationGroup
-import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotationGroupInteractionsState
-import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotationGroupState
 import com.mapbox.maps.extension.compose.style.BooleanValue
 import com.mapbox.maps.extension.compose.style.standard.LightPresetValue
 import com.mapbox.maps.extension.compose.style.standard.MapboxStandardStyle
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
-import com.mapbox.maps.plugin.annotation.generated.CircleAnnotationOptions
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
@@ -878,39 +874,16 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                 }
 
                 // ---- Stop dots (never in trip mode) ---------------------------------
+                // One GeoJSON layer for every stop: much lighter than an annotation per stop (see StopDotsLayer).
                 if (overlay != MapOverlay.TRIP) {
                     val selectedKey = state.selected?.key
-                    val annotations = remember(state.stops, selectedKey, journey) {
-                        val visible = if (journey != null) {
-                            state.stops.filter { it.key == selectedKey }
-                        } else {
-                            state.stops
-                        }
-                        visible.map { stop ->
-                            val isSelected = stop.key == selectedKey
-                            CircleAnnotationOptions()
-                                .withPoint(Point.fromLngLat(stop.longitude, stop.latitude))
-                                .withCircleColor(stop.mode.color.toArgb())
-                                .withCircleRadius(if (isSelected) 11.0 else 6.5)
-                                .withCircleStrokeColor(Color.White.toArgb())
-                                .withCircleStrokeWidth(if (isSelected) 3.5 else 1.75)
-                                .withCircleSortKey(if (isSelected) 10.0 else 5.0 - MapViewModel.minZoom(stop.mode) / 3.0)
-                                .withData(JsonPrimitive(stop.key))
-                        }
+                    val dots = remember(state.stops, selectedKey, journey) {
+                        if (journey != null) state.stops.filter { it.key == selectedKey } else state.stops
                     }
-                    val groupState = remember {
-                        CircleAnnotationGroupState().apply { circleEmissiveStrength = 1.0 }
+                    StopDotsLayer(dots, selectedKey) { key ->
+                        HapticUtil.performUIHaptic(view)
+                        vm.selectByKey(key)
                     }
-                    groupState.interactionsState = remember(vm, view) {
-                        CircleAnnotationGroupInteractionsState().onClicked { annotation ->
-                            annotation.getData()?.asString?.let { key ->
-                                HapticUtil.performUIHaptic(view)
-                                vm.selectByKey(key)
-                            }
-                            true
-                        }
-                    }
-                    CircleAnnotationGroup(annotations = annotations, circleAnnotationGroupState = groupState)
                 }
             }
         } else {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,7 +85,7 @@ object YourLines {
                 key = "place:${place.id}",
                 place = place,
                 title = "To ${place.name}",
-                detail = "$lines · get off at ${best.alight.name}, ${DistanceFormatter.distance(best.walkMeters)} walk",
+                detail = "$lines · get off at ${best.alight.name}" + if (best.walkMeters >= 50) ", ${DistanceFormatter.distance(best.walkMeters)} walk" else "",
                 departures = deps,
             )
         }
@@ -98,8 +99,17 @@ object YourLines {
     }
 }
 
+/**
+ * Always takes at least a pixel of height, so the list it's in keeps it as its first item while its lines load: it
+ * then pushes the departures down into view rather than appearing above them, out of sight.
+ */
 @Composable
 internal fun YourLinesCard(stop: Stop, departures: List<Departure>, now: Instant, display: TimeDisplay, onOpen: (Departure) -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) { YourLinesContent(stop, departures, now, display, onOpen) }
+}
+
+@Composable
+private fun YourLinesContent(stop: Stop, departures: List<Departure>, now: Instant, display: TimeDisplay, onOpen: (Departure) -> Unit) {
     val container = LocalContext.current.appContainer
     val settings by container.settingsRepository.settings.collectAsState(initial = AppSettings())
     val places by container.placesRepository.places.collectAsState(initial = emptyList())

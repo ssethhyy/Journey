@@ -62,7 +62,7 @@ class SettingsScope(
 }
 
 /** Page-level jobs: things that need a launcher, a dialog or a coroutine owned by the Settings page. */
-enum class SettingsJob { BACK_UP, RESTORE, EXPORT_FAVOURITES, IMPORT_FAVOURITES, CLEAR_FAVOURITES, CHECK_UPDATES, CLEAR_RECENT_SEARCHES }
+enum class SettingsJob { BACK_UP, RESTORE, EXPORT_FAVOURITES, IMPORT_FAVOURITES, CLEAR_FAVOURITES, CHECK_UPDATES, CLEAR_RECENT_SEARCHES, CLEAR_TIMELINE }
 
 /** One row on the Settings page. */
 sealed interface SettingItem {
@@ -288,6 +288,21 @@ object SettingsCatalog {
                 valueLabel = { "Up to ${DistanceFormatter.distance(it.toDouble())}" },
             ),
             Custom("primary_lines") { scope -> PrimaryLinesSetting(scope) },
+        )
+
+        SettingsCategory.TIMELINE -> listOf(
+            Toggle(
+                Prefs.TIMELINE, "Record your trips", Sym.History,
+                "When a service you track leaves your stop, or a ride on a journey you track ends, it goes on your timeline on Profile",
+            ),
+            Toggle(
+                Prefs.TIMELINE_CONFIRMED_ONLY, "Only trips you were on", Sym.MyLocation,
+                "Keep only trips where your location showed you at the stop and then moving along the line",
+                visible = { it[Prefs.TIMELINE] },
+            ),
+            Toggle(Prefs.TIMELINE_MYKI, "Include logged myki trips", Sym.CreditCard, "Trips you log on a myki show on the timeline too"),
+            Toggle(Prefs.TIMELINE_INSIGHTS, "Insights", Sym.Lightbulb, "Your most taken trip, your line, busiest day and more, on Profile"),
+            Action("clear_timeline", "Clear timeline", Sym.DeleteSweep, destructive = true, opensPage = false) { run(SettingsJob.CLEAR_TIMELINE) },
         )
 
         SettingsCategory.LIVE_TRACKING -> listOf(

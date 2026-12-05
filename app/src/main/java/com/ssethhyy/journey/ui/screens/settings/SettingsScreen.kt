@@ -108,6 +108,7 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmClearTimeline by remember { mutableStateOf(false) }
     var checkingForUpdates by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -176,6 +177,7 @@ fun SettingsScreen() {
                 checkingForUpdates = true
                 checkForUpdatesNow(context, scope, settings.updatePrereleases) { checkingForUpdates = false }
             }
+            SettingsJob.CLEAR_TIMELINE -> confirmClearTimeline = true
             SettingsJob.CLEAR_RECENT_SEARCHES -> {
                 vm.update { clearRecentSearches() }
                 Toast.makeText(context, "Recent searches cleared", Toast.LENGTH_SHORT).show()
@@ -206,6 +208,22 @@ fun SettingsScreen() {
                 SettingsCategorySection(category, settingsScope)
             }
         }
+    }
+
+    if (confirmClearTimeline) {
+        AlertDialog(
+            onDismissRequest = { confirmClearTimeline = false },
+            icon = { Icon(Sym.DeleteSweep, null) },
+            title = { Text("Clear your timeline?") },
+            text = { Text("This removes every trip Journey recorded for you, and the insights from them. Trips logged on a myki stay on the myki.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { (context.applicationContext as com.ssethhyy.journey.JourneyApp).container.timeline.clear() }
+                    confirmClearTimeline = false
+                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearTimeline = false }) { Text("Cancel") } },
+        )
     }
 
     if (confirmClear) {

@@ -119,6 +119,20 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
         .map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /** Your timeline: trips recorded while tracking, and (Settings) trips logged on mykis. */
+    val timeline: StateFlow<List<com.ssethhyy.journey.data.timeline.TimelineTrip>> = kotlinx.coroutines.flow.combine(
+        container.timeline.trips,
+        container.mykiRepository.cards,
+        container.settingsRepository.settings,
+    ) { recorded, mykis, s ->
+        val shown = if (s.timelineConfirmedOnly) recorded.filter { it.confirmed } else recorded
+        if (s.timelineMyki) shown + com.ssethhyy.journey.data.timeline.MykiTimeline.trips(mykis) else shown
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun removeTrip(id: String) {
+        viewModelScope.launch { container.timeline.remove(id) }
+    }
+
     fun setName(name: String) {
         viewModelScope.launch { container.settingsRepository.setUserName(name.trim()) }
     }
@@ -134,6 +148,9 @@ fun ProfileScreen() {
     val view = androidx.compose.ui.platform.LocalView.current
     val now by rememberNow()
     val stats = remember(cards, now) { ProfileStatsCalculator.compute(cards, now) }
+    val timeline by vm.timeline.collectAsStateWithLifecycle()
+    val today = remember(now.epochSecond / 3600) { now.atZone(com.ssethhyy.journey.data.timeline.TimelineInsights.zone).toLocalDate() }
+    val insights = remember(timeline, today) { com.ssethhyy.journey.data.timeline.TimelineInsights.month(timeline, today) }
     var editingName by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -227,6 +244,14 @@ fun ProfileScreen() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(label = "Favourite stops", value = favouriteCount.toString(), detail = "On For You", modifier = Modifier.weight(1f))
                     StatCard(label = "Mykis", value = stats.cardCount.toString(), detail = if (stats.cardCount == 1) "card" else "cards", modifier = Modifier.weight(1f))
+                }
+            }
+            if (settings.timeline || timeline.isNotEmpty()) {
+                item(key = "timeline_label") { com.ssethhyy.journey.ui.components.SectionLabel("Timeline") }
+                item(key = "timeline") { TimelineSection(timeline, today, onRemove = { vm.removeTrip(it.id) }) }
+                if (settings.timelineInsights && insights.isNotEmpty()) {
+                    item(key = "insights_label") { com.ssethhyy.journey.ui.components.SectionLabel("This month") }
+                    item(key = "insights") { InsightsSection(insights) }
                 }
             }
         }

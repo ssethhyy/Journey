@@ -127,6 +127,8 @@ class TrackingService : Service() {
         var here: com.ssethhyy.journey.data.location.LatLng? = null
         // Boom gates you'd have to cross on the way to your stop, and how long they'd likely hold you up.
         var gates: com.ssethhyy.journey.data.infra.BoomGateAdvice? = null
+        // Trips you track go on your timeline (Settings → Timeline).
+        val recorder = TimelineRecorder(container)
         var journey = (target as? TrackingTarget.Trip)?.let { container.journeyRepository.journey(it.journeyId) }
 
         while (scope.isActive) {
@@ -154,6 +156,7 @@ class TrackingService : Service() {
                     if (h != null && b != null) runCatching { boomGates(h, b, now) }.getOrNull() else null
                 } else null
             }
+            runCatching { recorder.onTick(target, departure, journey, here, startedAt, now) }
             // "Get off here": once per ride, when you're close to the stop or it's about to arrive.
             if (target is TrackingTarget.Trip) journey?.let { j -> checkStopAlert(j, now, stopAlertsShown) }
             val baseStatus = when (target) {

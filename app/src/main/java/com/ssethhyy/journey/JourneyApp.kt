@@ -103,6 +103,8 @@ class AppContainer(
     val placesRepository = PlacesRepository(context)
     /** Which lines from a stop get you to your saved places. */
     val placeLines by lazy { com.ssethhyy.journey.data.places.PlaceLineFinder(ptvRepository) }
+    /** Your trips, recorded while you track services and journeys. */
+    val timeline by lazy { com.ssethhyy.journey.data.timeline.TimelineRepository(context.applicationContext) }
     val forYouRepository = com.ssethhyy.journey.data.foryou.ForYouRepository(context) { settingsRepository.current().forYouNearby }
     val weatherRepository = com.ssethhyy.journey.data.weather.WeatherRepository(
         api = com.ssethhyy.journey.data.weather.WeatherApi(baseUrls = weatherBaseUrls),
@@ -130,6 +132,7 @@ class AppContainer(
                 "for_you" to forYouRepository.backupStore,
                 "journey_myki" to mykiRepository.backupStore,
                 "journey_fares" to fareConfigRepository.backupStore,
+                "journey_timeline" to timeline.backupStore,
             ),
             appVersion = BuildConfig.VERSION_NAME,
         )

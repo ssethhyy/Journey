@@ -143,6 +143,7 @@ enum class SettingsCategory(val title: String) {
     MAP("Map"),
     WIDGET("Home screen widget"),
     LIVE_TRACKING("Live tracking"),
+    TIMELINE("Timeline"),
     STOP_ALERTS("Stop alerts"),
     CROWDING("Crowding"),
     GAME("Game"),
@@ -198,6 +199,12 @@ object Prefs {
     val STOP_PLACE_LINES = BoolPref("stop_place_lines", true)
     val PLACE_WALK_METERS = IntPref("place_walk_meters", 800, 200..2000)
     val NEARBY_PLACES_FIRST = BoolPref("nearby_places_first", true)
+
+    // Timeline
+    val TIMELINE = BoolPref("timeline", true)
+    val TIMELINE_CONFIRMED_ONLY = BoolPref("timeline_confirmed_only", false)
+    val TIMELINE_MYKI = BoolPref("timeline_myki", true)
+    val TIMELINE_INSIGHTS = BoolPref("timeline_insights", true)
     /** A tracked service drawn as its carriages along the track. */
     val MAP_CARRIAGES = BoolPref("map_carriages", true)
     val CONSIST_SOURCE = EnumPref("consist_source", com.ssethhyy.journey.data.live.ConsistSource.AUTO, com.ssethhyy.journey.data.live.ConsistSource.entries)
@@ -340,6 +347,10 @@ data class AppSettings(
     val stopPlaceLines: Boolean = Prefs.STOP_PLACE_LINES.default,
     val placeWalkMeters: Int = Prefs.PLACE_WALK_METERS.default,
     val nearbyPlacesFirst: Boolean = Prefs.NEARBY_PLACES_FIRST.default,
+    val timeline: Boolean = Prefs.TIMELINE.default,
+    val timelineConfirmedOnly: Boolean = Prefs.TIMELINE_CONFIRMED_ONLY.default,
+    val timelineMyki: Boolean = Prefs.TIMELINE_MYKI.default,
+    val timelineInsights: Boolean = Prefs.TIMELINE_INSIGHTS.default,
     val mapCarriages: Boolean = Prefs.MAP_CARRIAGES.default,
     val consistSource: com.ssethhyy.journey.data.live.ConsistSource = Prefs.CONSIST_SOURCE.default,
     val positionAnchor: com.ssethhyy.journey.data.live.PositionAnchor = Prefs.POSITION_ANCHOR.default,
@@ -464,6 +475,10 @@ class SettingsRepository(context: Context) {
             stopPlaceLines = Prefs.STOP_PLACE_LINES.read(p),
             placeWalkMeters = Prefs.PLACE_WALK_METERS.read(p),
             nearbyPlacesFirst = Prefs.NEARBY_PLACES_FIRST.read(p),
+            timeline = Prefs.TIMELINE.read(p),
+            timelineConfirmedOnly = Prefs.TIMELINE_CONFIRMED_ONLY.read(p),
+            timelineMyki = Prefs.TIMELINE_MYKI.read(p),
+            timelineInsights = Prefs.TIMELINE_INSIGHTS.read(p),
             mapCarriages = Prefs.MAP_CARRIAGES.read(p),
             consistSource = Prefs.CONSIST_SOURCE.read(p),
             positionAnchor = Prefs.POSITION_ANCHOR.read(p),

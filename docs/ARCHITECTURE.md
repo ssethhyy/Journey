@@ -502,3 +502,25 @@ merged and the wait at your arrival gives how much earlier to leave. `BoomGateCa
 `StopDotsLayer` draws every stop from one GeoJSON source (built off the main thread when the stops change) with a
 circle layer, and the picked stop with a second layer whose filter is the only thing that changes on a pick. Taps are
 resolved with `queryRenderedFeatures`.
+
+## Your places and lines
+
+`data.places`: `PlacePriority.ordered` ranks saved places (Settings order first, then Home, Work, the rest as saved)
+and leaves out ones switched off (`Prefs.PLACE_HIDDEN`). `PlaceLineFinder.links` takes a stop's departures and, for
+each line and direction, the stops after this one (`PtvRepository.stopsOnRoute` for that direction, in stop-sequence
+order and disk-cached; if PTV's sequences don't order them, the run's stopping pattern), and finds the places within
+`Prefs.PLACE_WALK_METERS` of one of them (`PlaceReach`); direct services only, and never a place you're already near.
+`PrimaryLine` (route type, route, optional direction, label) is stored in `Prefs.PRIMARY_LINES` in order.
+`YourLinesCard` (top of `stopDetailItems`) shows a row per reachable place, then per primary line leaving there
+(`YourLines.rows`). For You's `nearbySection` orders stops with `NearbyPlacesFirst` from the same links for stops whose
+boards are loaded, showing the next departure towards the top place. Settings rows live in `PlacesSettings.kt`.
+
+## Timeline
+
+`data.timeline`: `TimelineTrip`s in their own DataStore (`journey_timeline`, in backups), newest first, at most 3,000.
+`TimelineRecorder` runs on each turn of `TrackingService`'s loop: a tracked service is recorded 90 s after it leaves
+(keeping the last departure seen, since PTV's board drops it), from the stop towards its destination; a tracked
+journey's rides are recorded as each ends, if it left while tracking. `RideCheck` confirms a ride from location (at
+the stop then 350 m away; or within 400 m of a ride's line part-way). `MykiTimeline` turns logged myki trips into
+timeline trips at read time. `TimelineInsights` gives a day's `DayRecap`, the last 30 days and the month's `Insight`s.
+Profile shows `TimelineSection` and `InsightsSection` below its stats.

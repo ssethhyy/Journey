@@ -7,6 +7,26 @@ All notable changes to Journey are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Your lines first at every stop.** Open a stop or station (from the map, Nearby, search or anywhere) and a *For
+  you* card at the top shows the lines from there that get you to your saved places, Home and Work first, with
+  where to get off, the walk and the next times; for example, Hurstbridge and Mernda trains to Home, with no plan
+  needed. Then come your primary lines, in your order. Tap a row to follow its next service.
+- **Primary lines.** Settings → *Your places and lines* → *Primary lines*: add lines for any mode (Hurstbridge, 86
+  Bundoora RMIT/Docklands, a bus), one direction or both, by searching, then drag them into the order you want.
+- **Near you gets you home.** On For You, stops with a service to your top places come first (Melbourne Central
+  before a closer stop that doesn't go your way), marked *To Home*, and the time shown is the next service that way.
+- **Your places, your order.** Settings → *Your places and lines*: drag your saved places into order (Home first,
+  Work first, whatever suits), and switch off ones you don't catch a service to (a gym off the network stays for
+  quick planning but isn't suggested). Also there: how far you'll walk from a stop to a place, and switches for the
+  stop card and For You's ordering.
+- **A timeline of your trips.** Profile now has a timeline like a travel diary: pick a day from the last 30 to see
+  its recap (trips, time on board, modes) and each ride in order. Trips are recorded for you, with nothing to log:
+  a service you track once it leaves your stop, and each ride of a journey you track when it ends. With location,
+  Journey checks you actually got on and marks those trips. Trips logged on a myki show too. Long-press a ride to
+  remove it.
+- **Insights.** Under the timeline: your most taken trip ("You took the train from Westgarth to Flinders Street 23
+  times this month"), trips against last month, time on board, your most used line, your busiest day and your
+  streak. Settings → *Timeline* turns recording, confirmed-only, myki trips and insights on or off, and clears it.
 - **Much better live tracking.** A tracked service's position now comes from Transport Victoria's GTFS Realtime feed
   first, with PTV's position read alongside and used whenever it's newer. The feed is regenerated about every 30
   seconds; Journey learns its rhythm and asks for the next one just as it's due, so a new position arrives within a

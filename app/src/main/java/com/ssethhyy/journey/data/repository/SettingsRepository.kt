@@ -139,6 +139,7 @@ enum class SettingsCategory(val title: String) {
     DEPARTURES("Departures"),
     SERVICE_UPDATES("Service updates on stops and lines"),
     NEARBY("Nearby stops"),
+    PLACES("Your places and lines"),
     MAP("Map"),
     WIDGET("Home screen widget"),
     LIVE_TRACKING("Live tracking"),
@@ -186,6 +187,17 @@ object Prefs {
     val MAP_MODES = ModesPref("map_modes")
     val MAP_RENDER_3D_VEHICLES = BoolPref("map_render_3d_vehicles", false)
     val MAP_3D_BUILDINGS = BoolPref("map_3d_buildings", true)
+
+    // Your places and lines
+    /** Saved place ids, most important first (the rest follow: Home, Work, then as saved). */
+    val PLACE_ORDER = StringListPref("place_order")
+    /** Saved places that aren't somewhere you catch a service to (only there for quick planning). */
+    val PLACE_HIDDEN = StringListPref("place_hidden")
+    /** Lines you want first at stops, in order: [com.ssethhyy.journey.data.places.PrimaryLine.encode]. */
+    val PRIMARY_LINES = StringListPref("primary_lines", max = 40)
+    val STOP_PLACE_LINES = BoolPref("stop_place_lines", true)
+    val PLACE_WALK_METERS = IntPref("place_walk_meters", 800, 200..2000)
+    val NEARBY_PLACES_FIRST = BoolPref("nearby_places_first", true)
     /** A tracked service drawn as its carriages along the track. */
     val MAP_CARRIAGES = BoolPref("map_carriages", true)
     val CONSIST_SOURCE = EnumPref("consist_source", com.ssethhyy.journey.data.live.ConsistSource.AUTO, com.ssethhyy.journey.data.live.ConsistSource.entries)
@@ -322,6 +334,12 @@ data class AppSettings(
     val mapRender3dVehicles: Boolean = Prefs.MAP_RENDER_3D_VEHICLES.default,
     /** 3D buildings on the Map tab. */
     val map3dBuildings: Boolean = Prefs.MAP_3D_BUILDINGS.default,
+    val placeOrder: List<String> = Prefs.PLACE_ORDER.default,
+    val placeHidden: List<String> = Prefs.PLACE_HIDDEN.default,
+    val primaryLines: List<String> = Prefs.PRIMARY_LINES.default,
+    val stopPlaceLines: Boolean = Prefs.STOP_PLACE_LINES.default,
+    val placeWalkMeters: Int = Prefs.PLACE_WALK_METERS.default,
+    val nearbyPlacesFirst: Boolean = Prefs.NEARBY_PLACES_FIRST.default,
     val mapCarriages: Boolean = Prefs.MAP_CARRIAGES.default,
     val consistSource: com.ssethhyy.journey.data.live.ConsistSource = Prefs.CONSIST_SOURCE.default,
     val positionAnchor: com.ssethhyy.journey.data.live.PositionAnchor = Prefs.POSITION_ANCHOR.default,
@@ -440,6 +458,12 @@ class SettingsRepository(context: Context) {
             mapFollowsTheme = Prefs.MAP_FOLLOWS_THEME.read(p),
             mapRender3dVehicles = Prefs.MAP_RENDER_3D_VEHICLES.read(p),
             map3dBuildings = Prefs.MAP_3D_BUILDINGS.read(p),
+            placeOrder = Prefs.PLACE_ORDER.read(p),
+            placeHidden = Prefs.PLACE_HIDDEN.read(p),
+            primaryLines = Prefs.PRIMARY_LINES.read(p),
+            stopPlaceLines = Prefs.STOP_PLACE_LINES.read(p),
+            placeWalkMeters = Prefs.PLACE_WALK_METERS.read(p),
+            nearbyPlacesFirst = Prefs.NEARBY_PLACES_FIRST.read(p),
             mapCarriages = Prefs.MAP_CARRIAGES.read(p),
             consistSource = Prefs.CONSIST_SOURCE.read(p),
             positionAnchor = Prefs.POSITION_ANCHOR.read(p),

@@ -238,8 +238,17 @@ internal fun nearbyZoomScale(progress: Float): Float {
 }
 
 @Composable
-internal fun NearbyStopRow(stop: Stop, board: LoadState<DepartureBoard>?, now: Instant, display: TimeDisplay, onClick: () -> Unit) {
-    val next = board?.dataOrNull?.departures?.firstOrNull { it.bestTime?.isAfter(now.minusSeconds(60)) == true && !it.isCancelled }
+internal fun NearbyStopRow(
+    stop: Stop,
+    board: LoadState<DepartureBoard>?,
+    now: Instant,
+    display: TimeDisplay,
+    onClick: () -> Unit,
+    /** A place this stop gets you to ("Home"): shown first, and the time is the next service towards it. */
+    towards: String? = null,
+    towardsNext: com.ssethhyy.journey.data.model.Departure? = null,
+) {
+    val next = towardsNext ?: board?.dataOrNull?.departures?.firstOrNull { it.bestTime?.isAfter(now.minusSeconds(60)) == true && !it.isCancelled }
     Row(
         Modifier
             .fillMaxWidth()
@@ -253,6 +262,15 @@ internal fun NearbyStopRow(stop: Stop, board: LoadState<DepartureBoard>?, now: I
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(stop.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (towards != null) {
+                Text(
+                    "To $towards",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
             Text(
                 listOfNotNull(stop.distanceMeters?.let(DistanceFormatter::distanceAndWalk), stop.suburb).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,

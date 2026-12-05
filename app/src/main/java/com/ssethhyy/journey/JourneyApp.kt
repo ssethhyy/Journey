@@ -101,6 +101,8 @@ class AppContainer(
     /** When trains are likely to close a crossing's boom gates. */
     val boomGates by lazy { com.ssethhyy.journey.data.infra.BoomGateRepository(ptvRepository) }
     val placesRepository = PlacesRepository(context)
+    /** Which lines from a stop get you to your saved places. */
+    val placeLines by lazy { com.ssethhyy.journey.data.places.PlaceLineFinder(ptvRepository) }
     val forYouRepository = com.ssethhyy.journey.data.foryou.ForYouRepository(context) { settingsRepository.current().forYouNearby }
     val weatherRepository = com.ssethhyy.journey.data.weather.WeatherRepository(
         api = com.ssethhyy.journey.data.weather.WeatherApi(baseUrls = weatherBaseUrls),

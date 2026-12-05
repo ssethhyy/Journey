@@ -273,6 +273,23 @@ object SettingsCatalog {
             Toggle(Prefs.WIDGET_SHOW_LIVE, "Live indicator", Sym.Schedule, "Mark times that come from live tracking"),
         )
 
+        SettingsCategory.PLACES -> listOf(
+            Custom("place_priority") { scope -> PlacePrioritySetting(scope) },
+            Toggle(
+                Prefs.STOP_PLACE_LINES, "Lines to your places at stops", Sym.Route,
+                "At the top of a stop's departures: the lines from there to your places, then your primary lines",
+            ),
+            Toggle(
+                Prefs.NEARBY_PLACES_FIRST, "Near you puts your places first", Sym.NearMe,
+                "On For You, stops with a service to your top places come first, with the time of the next one that way",
+            ),
+            Slider(
+                Prefs.PLACE_WALK_METERS, "Walk from the stop to a place", Sym.DirectionsWalk, step = 100,
+                valueLabel = { "Up to ${DistanceFormatter.distance(it.toDouble())}" },
+            ),
+            Custom("primary_lines") { scope -> PrimaryLinesSetting(scope) },
+        )
+
         SettingsCategory.LIVE_TRACKING -> listOf(
             Toggle(
                 Prefs.TRACKING_LEAVE_ALERT, "Time to leave", Sym.NotificationsActive,

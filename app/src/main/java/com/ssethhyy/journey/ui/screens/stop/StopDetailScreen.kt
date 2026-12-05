@@ -196,6 +196,14 @@ fun androidx.compose.foundation.lazy.LazyListScope.stopDetailItems(
         onToggle = onToggleUpdates,
     )
 
+    // Lines to your places, and your primary lines, before everything else that leaves from here.
+    if (board is LoadState.Success) {
+        item(key = "your_lines") {
+            YourLinesCard(stop, departures, now, state.settings.timeDisplay) { dep ->
+                dep.runRef?.let { navigator.openTrip(it, stop.mode, stop.id, dep.headsign, dep.directionId, from = stop) }
+            }
+        }
+    }
     item(key = "departures_label") {
         SectionLabel("Departures") {
             board.dataOrNull?.let {

@@ -277,6 +277,8 @@ object Prefs {
     val GARMIN_AUTO_OPEN = BoolPref("garmin_auto_open", true)
     /** Keep favourites and disruptions on the watch fresh every 15 minutes, even with Journey closed. */
     val GARMIN_BACKGROUND = BoolPref("garmin_background", true)
+    /** Send the phone's last known location with updates, so the glance can pick your closest favourite. */
+    val GARMIN_SHARE_LOCATION = BoolPref("garmin_share_location", true)
     /** Debug builds: talk to the Connect IQ simulator over ADB instead of a real watch. */
     val GARMIN_SIMULATOR = BoolPref("garmin_simulator", false)
 

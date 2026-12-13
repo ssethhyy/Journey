@@ -1,5 +1,6 @@
 package com.ssethhyy.journey.garmin
 
+import com.ssethhyy.journey.data.location.LatLng
 import com.ssethhyy.journey.data.model.Departure
 import com.ssethhyy.journey.data.model.DepartureBoard
 import com.ssethhyy.journey.data.model.Disruption
@@ -119,6 +120,22 @@ class GarminPayloadTest {
         val second = d[1] as List<*>
         assertEquals(2, second[3])
         assertEquals(1, second[5])
+    }
+
+    @Test
+    fun theGlanceGetsStopAndPhoneLocationsInWholeHundredThousandths() {
+        val placed = FavouriteStop(1071, 0, "Flinders Street", latitude = -37.818306, longitude = 144.966711)
+        val unplaced = FavouriteStop(20855, 2, "Northcote Plaza")
+        val out = GarminPayload.favourites(listOf(placed, unplaced), emptyMap(), now)
+        assertEquals(-3781831, out[0]["la"])
+        assertEquals(14496671, out[0]["lo"])
+        // No location known: the watch leaves it out of "closest".
+        assertFalse(out[1].containsKey("la"))
+
+        val snap = GarminPayload.snapshot(now, null, out, emptyList(), here = LatLng(-37.8152, 144.9662))
+        assertEquals(listOf(-3781520, 14496620, now.epochSecond.toInt()), snap["me"])
+        // Not shared: nothing about where the phone is.
+        assertFalse(GarminPayload.snapshot(now, null, out, emptyList()).containsKey("me"))
     }
 
     @Test

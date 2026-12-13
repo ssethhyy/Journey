@@ -9,18 +9,18 @@ module Demo {
     function load(kind as Number) as Void {
         var t = Store.now();
         var favs = [
-            { "n" => "Flinders Street", "md" => 0, "id" => "0:1071", "d" => [
+            { "n" => "Flinders Street", "md" => 0, "id" => "0:1071", "la" => -3781830, "lo" => 14496671, "d" => [
                 ["Frankston", "Frankston", t + 180, 0, "8", 1, "948001"],
                 ["Sandringham", "Sandringham", t + 540, 2, "12", 1, "948002"],
                 ["Frankston", "Frankston", t + 1020, null, "8", 0, "948003"],
                 ["Werribee", "Werribee", t + 1380, 6, "6", 1, "948004"],
             ] },
-            { "n" => "Swanston St/Collins St", "md" => 1, "id" => "1:2160", "d" => [
+            { "n" => "Swanston St/Collins St", "md" => 1, "id" => "1:2160", "la" => -3781483, "lo" => 14496664, "d" => [
                 ["96", "St Kilda Beach", t + 240, 1, "", 1, "112001"],
                 ["5", "Malvern", t + 420, 0, "", 1, "112002"],
                 ["96", "St Kilda Beach", t + 900, null, "", 2, "112003"],
             ] },
-            { "n" => "Northcote Plaza", "md" => 2, "id" => "2:20855", "d" => [
+            { "n" => "Northcote Plaza", "md" => 2, "id" => "2:20855", "la" => -3777030, "lo" => 14500210, "d" => [
                 ["250", "City (Queen St)", t + 660, 0, "", 1, "330001"],
                 ["903", "Mordialloc", t + 1500, null, "", 0, "330002"],
             ] },
@@ -54,7 +54,8 @@ module Demo {
             };
         }
         Store.apply({ "k" => "link", "ts" => t });
-        Store.apply({ "k" => "snap", "ts" => t, "fv" => favs, "ds" => dis, "tr" => tr });
+        Store.apply({ "k" => "snap", "ts" => t, "fv" => favs, "ds" => dis, "tr" => tr,
+            "me" => [-3781520, 14496620, t] });   // the phone, by Swanston St/Collins St
         Link.onData();
     }
 }

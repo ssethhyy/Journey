@@ -15,13 +15,15 @@
  *       dm metres to the boarding stop, wk walk minutes, lt leave-at, dw a disruption on the line,
  *       sp steps [[kind, mode, line, from, to, start, end, platform, towards, delay]],
  *       al/aid/am a one-off alert (kind, id, message) the watch buzzes for once
- *   fv  favourite stops [{n, md, id, d: [[line, towards, epoch, delay, platform, flags, run]]}],
+ *   me  the phone's last known location [lat, lon] in 1e-5 degrees, and when (epoch s); absent when not shared
+ *   fv  favourite stops [{n, md, id, la, lo (1e-5 degrees, absent if unknown), d: [[line, towards, epoch, delay, platform, flags, run]]}],
  *       flags: 1 live, 2 cancelled, 4 express
  *   ds  disruptions on your lines and stops [{t title, x text, s severity, l lines, m mode}]
  */
 
 package com.ssethhyy.journey.garmin
 
+import com.ssethhyy.journey.data.location.LatLng
 import com.ssethhyy.journey.data.model.Departure
 import com.ssethhyy.journey.data.model.DepartureBoard
 import com.ssethhyy.journey.data.model.Disruption
@@ -33,6 +35,7 @@ import com.ssethhyy.journey.data.repository.FavouriteStop
 import com.ssethhyy.journey.tracking.TrackingStatus
 import com.ssethhyy.journey.tracking.TrackingTarget
 import java.time.Instant
+import kotlin.math.roundToInt
 
 /** A one-off alert for the watch to buzz for (once per [id]). */
 data class WatchAlert(val kind: String, val id: String, val message: String)
@@ -73,14 +76,19 @@ object GarminPayload {
         favourites: List<Map<String, Any?>>,
         disruptions: List<Map<String, Any?>>,
         kind: String = "snap",
-    ): Map<String, Any?> = mapOf(
-        "k" to kind,
-        "v" to VERSION,
-        "ts" to now.epochSecond.toInt(),
-        "tr" to track,
-        "fv" to favourites,
-        "ds" to disruptions,
-    )
+        here: LatLng? = null,
+    ): Map<String, Any?> = buildMap {
+        put("k", kind)
+        put("v", VERSION)
+        put("ts", now.epochSecond.toInt())
+        put("tr", track)
+        put("fv", favourites)
+        put("ds", disruptions)
+        if (here != null) put("me", listOf(e5(here.latitude), e5(here.longitude), now.epochSecond.toInt()))
+    }
+
+    /** Degrees as whole 1e-5 degrees (about a metre): exact over the watch link, where floats lose digits. */
+    fun e5(degrees: Double): Int = (degrees * 100_000).roundToInt()
 
     fun trackOnly(now: Instant, track: Map<String, Any?>?): Map<String, Any?> =
         if (track == null) mapOf("k" to "end", "v" to VERSION, "ts" to now.epochSecond.toInt())
@@ -184,12 +192,16 @@ object GarminPayload {
                 .filter { (it.bestTime ?: Instant.EPOCH).isAfter(now.minusSeconds(60)) }
                 .sortedBy { it.bestTime }
                 .take(MAX_DEPARTURES)
-            mapOf(
-                "n" to fav.displayName,
-                "md" to fav.mode.routeType,
-                "id" to fav.key,
-                "d" to departures.map { departure(it) },
-            )
+            buildMap {
+                put("n", fav.displayName)
+                put("md", fav.mode.routeType)
+                put("id", fav.key)
+                if (fav.latitude != 0.0 || fav.longitude != 0.0) {
+                    put("la", e5(fav.latitude))
+                    put("lo", e5(fav.longitude))
+                }
+                put("d", departures.map { departure(it) })
+            }
         }
 
     fun departure(d: Departure): List<Any?> {

@@ -10,6 +10,8 @@
             <iq:uses-permission id="Communications"/>
             <!-- Receives Journey's updates while the app is closed, so the watch has them when you open it. -->
             <iq:uses-permission id="Background"/>
+            <!-- The watch's last known position, for the glance's closest favourite. Never turns GPS on. -->
+            <iq:uses-permission id="Positioning"/>
         </iq:permissions>
         <iq:languages>
             <iq:language>eng</iq:language>

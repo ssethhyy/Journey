@@ -8,7 +8,9 @@
 //       "ack" (a reply to something the watch asked for)
 //   ts  the phone's clock, seconds
 //   tr  the tracked service or journey (Dictionary), or null when nothing is tracked
-//   fv  favourite stops: [{ n name, md mode, id key, d departures [[line, to, epoch, delay, platform, flags, run]] }]
+//   me  the phone's last known location [lat, lon] in 1e-5 degrees, and when (epoch s); absent when not shared
+//   fv  favourite stops: [{ n name, md mode, id key, la, lo (1e-5 degrees),
+//       d departures [[line, to, epoch, delay, platform, flags, run]] }]
 //   ds  disruptions on your lines and stops: [{ t title, x text, s severity, l lines, m mode }]
 //
 // Departure and arrival times are absolute (epoch seconds), so countdowns stay right with no phone.
@@ -30,7 +32,16 @@ module Store {
     const K_AUTO_TRACK = "autoTrack";
     const K_ALERT_SEEN = "alertSeen";
     // The favourite stop the glance shows when nothing is tracked (its "id"); the first favourite if unset.
+    // "@near" for the closest favourite to you (Near.mc), else a favourite's id.
     const K_GLANCE_STOP = "glanceStop";
+    const NEAREST = "@near";
+    // Kinds of stop the closest favourite leaves out, as bits (1 << mode): 0 includes them all.
+    const K_GLANCE_SKIP = "glanceSkip";
+    // The closest favourite Near.mc last worked out (its id), and when. Cleared to work it out again.
+    const K_NEAR = "near";
+    const K_NEAR_T = "nearT";
+    // The phone's last known location, as sent ([lat, lon, when]).
+    const K_ME = "me";
 
     // Phases of a tracked trip (also sent by the phone as tr["ph"]).
     const PH_TO_BOARD = 0;
@@ -107,6 +118,11 @@ module Store {
         }
         if (d.hasKey("fv")) {
             Application.Storage.setValue(K_FAVS, d["fv"] as PropertyValueType);
+            // New stops or a new phone location: the glance works out the closest again next time it's seen.
+            Application.Storage.deleteValue(K_NEAR_T);
+        }
+        if (d["me"] instanceof Array) {
+            Application.Storage.setValue(K_ME, d["me"] as PropertyValueType);
         }
         if (d.hasKey("ds")) {
             Application.Storage.setValue(K_DIS, d["ds"] as PropertyValueType);
@@ -131,6 +147,19 @@ module Store {
         Application.Storage.deleteValue(K_RX);
         Application.Storage.deleteValue(K_PHONE_TS);
         Application.Storage.deleteValue(K_ALERT_SEEN);
+        Application.Storage.deleteValue(K_ME);
+        Application.Storage.deleteValue(K_NEAR);
+        Application.Storage.deleteValue(K_NEAR_T);
+    }
+
+    function nearestMode() as Boolean {
+        var v = get(K_GLANCE_STOP);
+        return v instanceof String && v.equals(NEAREST);
+    }
+
+    function glanceSkip() as Number {
+        var v = get(K_GLANCE_SKIP);
+        return v instanceof Number ? v : 0;
     }
 
     // ---- Small typed readers for the phone's dictionaries and arrays -----------------------------------------
@@ -301,6 +330,10 @@ module Store {
             return null;
         }
         var want = get(K_GLANCE_STOP);
+        if (want instanceof String && want.equals(NEAREST)) {
+            // Worked out by Near.update(), at most every few minutes; the first favourite until then.
+            want = get(K_NEAR);
+        }
         if (want instanceof String) {
             for (var i = 0; i < favs.size(); i++) {
                 var f = favs[i] as Dictionary;

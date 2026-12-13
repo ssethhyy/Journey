@@ -379,6 +379,11 @@ object SettingsCatalog {
                 "Sends favourites and disruptions every 15 minutes, so the watch has them when your phone isn't around",
                 visible = { it[Prefs.GARMIN_ENABLED] },
             ),
+            Toggle(
+                Prefs.GARMIN_SHARE_LOCATION, "Share location with the watch", Sym.LocationOn,
+                "Sends where your phone last was, so the watch's glance can show your closest favourite. Only goes to your watch",
+                visible = { it[Prefs.GARMIN_ENABLED] },
+            ),
             Action("garmin_send", "Send to the watch now", Sym.Upload, opensPage = false, visible = { it[Prefs.GARMIN_ENABLED] && it[Prefs.GARMIN_DEVICE_ID].isNotBlank() }) {
                 val container = context.appContainer
                 container.appScope.launchSend(container) { ok -> toast(if (ok) "Sent to your watch" else "Couldn't reach the watch") }

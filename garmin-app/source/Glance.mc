@@ -1,7 +1,9 @@
 // Glance.mc
 // Journey in the glance list: the trip you're tracking (line, countdown, progress), or, with nothing tracked, the next
-// services from your glance stop (Settings → Glance stop; the first favourite until you choose).
-// Reads only the cache, so it stays right with the phone away. Kept small: glances get 64 KB.
+// services from your glance stop: the closest favourite to you (Near.mc, worked out at most every 5 minutes) or one
+// you chose in Settings → Glance stop. Reads only the cache, so it stays right with the phone away, and countdowns
+// come from saved departure times, so they're right whenever it's drawn. It only redraws while you're looking at it
+// (the timer runs between onShow and onHide). Kept small: glances get 64 KB.
 
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -102,6 +104,7 @@ class JourneyGlance extends WatchUi.GlanceView {
                 detail = words[1];
                 progress = Store.num(tr, "pr", 0) / 100.0;
             } else {
+                Near.update();
                 var f = Store.glanceStop();
                 if (f == null) {
                     value = "No favourite stops";

@@ -201,6 +201,9 @@ class GarminSync(
             track = trackMap(now),
             favourites = GarminPayload.favourites(favourites, boards, now),
             disruptions = GarminPayload.disruptions(relevant),
+            // The last fix any app got: instant and never turns on GPS. Only when the user shares it.
+            here = if (container.settingsRepository.get(Prefs.GARMIN_SHARE_LOCATION))
+                runCatching { container.locationProvider.lastKnownLocation() }.getOrNull() else null,
         )
     }
 

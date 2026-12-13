@@ -6,7 +6,15 @@ All notable changes to Journey are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
+The biggest update yet. It installs straight over 1.2.0 or the 1.2.1 beta, keeping your data. Release notes:
+[docs/releases/v2.0.0.md](docs/releases/v2.0.0.md).
+
 ### Added
+- **Get the watch app.** Settings → *Garmin watch* → *Get the watch app* opens the newest Journey for Garmin
+  release on GitHub (tagged `garmin-v…`), and so does tapping a linked watch that doesn't have Journey yet. Watch app
+  releases are never offered as phone updates.
 - **Journey on your Garmin watch (Forerunner 265).** A companion watch app, linked from Settings → *Garmin watch*.
   Its home screen shows your favourite stops with their next departures (a strip of the next half hour, coloured by
   delay), and the disruptions that affect your lines and stops, worst first; open one to read it in full. Start
@@ -288,6 +296,11 @@ All notable changes to Journey are documented here. The format follows
   same animation as the others, and the widgets below follow the edge instead of catching up afterwards.
 
 ### Fixed
+- **The home screen widget draws again with many favourites.** With seven rows it went over the most a widget
+  layout can hold and showed nothing.
+- **Journey opens on Android 8 and 9** (a setting only Android 10 and later have was applied without checking), and
+  the tracking notification keeps its Live Update style on Android 16 phones without the QPR1 update.
+- Dates follow the phone's language, and the monthly insight says "1 trip", not "1 trips".
 - **Pinching the map no longer stops it following you or a service.** A pinch often starts with one finger a moment
   before the other, and that first finger counted as dragging the map away; now only a drag that ends with one
   finger does.
@@ -337,8 +350,8 @@ All notable changes to Journey are documented here. The format follows
   no longer cut their labels off.
 
 ### Removed
-- The satellite map and 3D buildings, which used up far more of the Mapbox free tier. The map is always the flat
-  standard map, with night lighting in the dark theme.
+- The satellite map, which used up far more of the Mapbox free tier. The map is the standard map, with night
+  lighting in the dark theme (3D buildings are part of its tiles, so they cost nothing extra, and can be turned off).
 
 ## [1.2.1-beta.1] - 2026-11-13
 

@@ -416,7 +416,8 @@ class TrackingService : Service() {
             // Android 16 Live Updates: promoted ongoing notification, status bar chip and ProgressStyle.
             runCatching {
                 builder.setShortCriticalText(status.chip)
-                builder.setRequestPromotedOngoing(!status.finished)
+                // Promoted ongoing notifications arrived in Android 16 QPR1 (API 36.1), not 36.0.
+                if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) builder.setRequestPromotedOngoing(!status.finished)
                 val progress = (status.progress * 1000).toInt()
                 builder.setStyle(
                     Notification.ProgressStyle()

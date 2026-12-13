@@ -158,15 +158,19 @@ private fun WidgetContent(snapshot: WidgetSnapshot, now: Instant) {
         // Tap targets, placed with spacers so they line up with the drawn rows.
         Column(modifier = GlanceModifier.fillMaxSize()) {
             var y = 0f
+            // A Glance column holds at most 10 children: each row's spacer and tap target go in one column of their own.
             render.rows.forEachIndexed { i, r ->
-                Spacer(GlanceModifier.height(dp(r.top - y)))
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .height(dp(r.height()))
-                        .clickable(actionStartActivity(openStop(context, snapshot.rows[i]))),
-                    content = {},
-                )
+                val gap = dp(r.top - y)
+                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                    Spacer(GlanceModifier.height(gap))
+                    Box(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .height(dp(r.height()))
+                            .clickable(actionStartActivity(openStop(context, snapshot.rows[i]))),
+                        content = {},
+                    )
+                }
                 y = r.bottom
             }
             Spacer(GlanceModifier.height(dp(render.refresh.top - y).coerceAtLeast(0.dp)))

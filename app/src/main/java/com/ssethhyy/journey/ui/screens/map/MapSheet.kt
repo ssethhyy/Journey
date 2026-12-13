@@ -28,7 +28,6 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -143,7 +142,7 @@ fun MapSheet(
     val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
     val pageBottom = pageBottomInset(32.dp)
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth()) {
         var headerPx by remember { mutableIntStateOf(with(density) { 64.dp.roundToPx() }) }
         // How far the panel sits from the screen's edges, so it can grow out to them.
         var leftGap by remember { mutableFloatStateOf(0f) }

@@ -426,7 +426,7 @@ private fun DayBar(day: DayCount, most: Int, isToday: Boolean, modifier: Modifie
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+            day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
             style = MaterialTheme.typography.labelSmall,
             color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,

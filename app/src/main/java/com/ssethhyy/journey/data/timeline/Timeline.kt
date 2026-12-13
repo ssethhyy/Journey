@@ -192,7 +192,7 @@ object TimelineInsights {
                 else -> ", the same as last month"
             }
         } else ""
-        out += Insight("count", "${thisMonth.size} trips", "${thisMonth.size} trip${if (thisMonth.size == 1) "" else "s"} this month$change")
+        out += Insight("count", "${thisMonth.size} trip${if (thisMonth.size == 1) "" else "s"}", "${thisMonth.size} trip${if (thisMonth.size == 1) "" else "s"} this month$change")
 
         val minutes = thisMonth.sumOf { it.minutes ?: 0 }
         if (minutes > 0) {

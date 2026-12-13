@@ -156,7 +156,7 @@ private fun DayChip(date: LocalDate, count: Int, isSelected: Boolean, onClick: (
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val on = if (isSelected) scheme.onPrimary else scheme.onSurface
-        Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.8f))
+        Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.8f))
         Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = on)
         Spacer(Modifier.height(2.dp))
         Box(

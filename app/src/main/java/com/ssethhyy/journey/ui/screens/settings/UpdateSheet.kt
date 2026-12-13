@@ -90,7 +90,7 @@ private fun UpdateSheet(update: AvailableUpdate, onDismiss: () -> Unit) {
                     Text(
                         listOfNotNull(
                             "You have ${BuildConfig.VERSION_NAME}",
-                            update.publishedAt?.let { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).withZone(ZoneId.systemDefault()).format(it) },
+                            update.publishedAt?.let { DateTimeFormatter.ofPattern("d MMM yyyy", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).withZone(ZoneId.systemDefault()).format(it) },
                             update.apkSize.takeIf { it > 0 }?.let(::megabytes),
                             if (update.prerelease) "Pre-release" else null,
                         ).joinToString(" · "),

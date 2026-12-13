@@ -28,6 +28,7 @@ A guided tour of how Journey is put together, for contributors. For setup and ke
 - [Live position stream, speed and carriages](#live-position-stream-speed-and-carriages)
 - [Infrastructure and boom gates](#infrastructure-and-boom-gates)
 - [Map stops layer](#map-stops-layer)
+- [Garmin watch](#garmin-watch)
 
 ## Overview
 
@@ -524,3 +525,27 @@ journey's rides are recorded as each ends, if it left while tracking. `RideCheck
 the stop then 350 m away; or within 400 m of a ride's line part-way). `MykiTimeline` turns logged myki trips into
 timeline trips at read time. `TimelineInsights` gives a day's `DayRecap`, the last 30 days and the month's `Insight`s.
 Profile shows `TimelineSection` and `InsightsSection` below its stats.
+
+## Garmin watch
+
+A Connect IQ watch app for the Forerunner 265 lives in `garmin-app/` (Monkey C; built with the garmin-dev skill's
+scripts from that folder). The phone side is `com.ssethhyy.journey.garmin`, on Garmin's Connect IQ Mobile SDK
+(`ciq-companion-app-sdk`), off until Settings → *Garmin watch* is switched on.
+
+- `GarminBridge` owns the SDK: it starts it (WIRELESS through Garmin Connect, or TETHERED to the simulator over ADB
+  in debug builds with *Simulator* on), lists devices, keeps the linked device (`Prefs.GARMIN_DEVICE_ID`), sends
+  messages and exposes requests from the watch. `APP_ID` must match `garmin-app/manifest.xml`'s id.
+- `GarminSync` (started in `JourneyApp.onCreate`) sends a snapshot (favourites with their next departures, the
+  relevant disruptions from `ForYouDisruptions` with the For You scope set to favourites, and any tracked trip) when
+  the watch says hello, favourites change or a trip starts, and track updates every 30 s or when they change.
+  Starting a trip opens the app on the watch if *Open on the watch* is on. `GarminSyncWorker` refreshes every 15 min.
+- `TrackingManager.detail` carries what the watch needs from the tracking loop (distance, leave-by time, walk
+  minutes, alerts such as "leave now").
+- `GarminPayload` builds the messages: short keys, absolute epoch times and journey steps, so the watch can keep
+  counting down, work out the phase and the pace (`Store.pace` mirrors `PaceLogic`) with the phone away. It strips
+  HTML and characters the watch fonts lack.
+
+On the watch, `Background.mc` receives messages while the app is closed and writes them to `Application.Storage`
+(`Store.mc`), which the app, its glance (`Glance.mc`) and every screen read. `HomeView` and the other lists use
+`FrList`, drawn to the 265's own menu metrics (100 px rows, focus in the middle band, `FONT_TINY`/`FONT_XTINY` with Roboto Italic when focused, from the device's layout file); `Ui.highlight` recreates the native slanted focus highlight with gradients into a cached `BufferedBitmap` per colour; `TrackView`'s first page copies the PacePro screen (`Ui.pacePill`, `Ui.paceBar`, `Ui.divider`; positions measured on the 416 px display), its pages switch with `switchToView` slides, and `FrList` eases its rows (`_shift`) and follows `onDrag`. Debug builds have Settings →
+*Load demo data* for the simulator.

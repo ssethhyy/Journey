@@ -7,6 +7,29 @@ All notable changes to Journey are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Journey on your Garmin watch (Forerunner 265).** A companion watch app, linked from Settings → *Garmin watch*.
+  Its home screen shows your favourite stops with their next departures (a strip of the next half hour, coloured by
+  delay), and the disruptions that affect your lines and stops, worst first; open one to read it in full. Start
+  tracking a service or journey on your phone and the watch opens to a workout-style screen: a big countdown, when
+  it departs and from which platform, whether to walk, jog or run to make it, delays and cancellations, a buzz when
+  it's time to leave, and each step of a journey. Pick a departure on the watch to track it from there.
+- **Looks like the watch's own screens.** The watch app uses the Forerunner's own fonts, its menu layout (focused row
+  in the middle, in italic) and its slanted highlight, drawn in each line's colour, so it sits in with the rest of the
+  watch.
+- **A PacePro-style tracking screen on the watch.** Laid out like the Forerunner's PacePro screen: the line in a
+  gradient pill (Hurstbridge, 96, 251), a big countdown, when it really comes, a slim gradient progress bar with the
+  minutes left beside it, the stop, and the pace to go at (or how it's running). The pace fills the bottom of the
+  screen with a walk or run icon and the walk under it ("6 min walk · 420 m"); disruptions stay in Disruptions.
+- **Smooth and touch-friendly.** Lists glide between rows and follow your finger when you drag them; tap a row to open
+  it. The tracking screen's pages slide up and down with a swipe, with the Forerunner's page dots on the left.
+- **Opens on the watch reliably.** Starting a trip on the phone now sends it to the watch first and then opens Journey
+  there, waiting for Garmin Connect if it's still connecting.
+- **The glance shows what kind of stop it is.** The PTV train, tram, bus, V/Line or night bus pictogram sits before
+  the stop's (or the tracked trip's) name.
+- **A Journey glance.** In the watch's glance list: the trip you're tracking, or else the next services from a stop
+  you choose (Settings → *Glance stop* on the watch).
+- **Works with the phone away.** The watch keeps the latest departures, disruptions and your trip, and keeps
+  counting down and working out your pace from them, showing how old they are.
 - **Your lines first at every stop.** Open a stop or station (from the map, Nearby, search or anywhere) and a *For
   you* card at the top shows the lines from there that get you to your saved places, Home and Work first, with
   where to get off, the walk and the next times; for example, Hurstbridge and Mernda trains to Home, with no plan

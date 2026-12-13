@@ -85,6 +85,10 @@ class UpdateManager(
     }
 
     /** Looks now, whatever the time since the last check. Returns the update, or null if Journey is up to date. */
+    /** The page of the newest Journey for Garmin release on GitHub (or the first one, when GitHub can't be asked). */
+    suspend fun garminReleaseUrl(): String =
+        runCatching { GarminRelease.latestUrl(api.releases()) }.getOrDefault(GarminRelease.FALLBACK_URL)
+
     suspend fun check(includePrereleases: Boolean): AvailableUpdate? {
         val update = UpdateLogic.newest(api.releases(), installedVersion, includePrereleases)
         prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()

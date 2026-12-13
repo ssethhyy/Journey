@@ -101,7 +101,8 @@ object UpdateLogic {
     /** The newest release above [currentVersion] that has an APK, or null when Journey is up to date. */
     fun newest(releases: List<GitHubRelease>, currentVersion: String, includePrereleases: Boolean): AvailableUpdate? {
         val best = releases
-            .filter { !it.draft && (includePrereleases || !it.prerelease) && apkOf(it) != null }
+            // The watch app's releases (tagged garmin-v…) share the repository but aren't phone updates.
+            .filter { !it.draft && !GarminRelease.isGarmin(it) && (includePrereleases || !it.prerelease) && apkOf(it) != null }
             .maxWithOrNull { a, b -> compare(a.tagName, b.tagName) }
             ?: return null
         if (compare(best.tagName, currentVersion) <= 0) return null
@@ -118,6 +119,25 @@ object UpdateLogic {
             pageUrl = best.htmlUrl,
         )
     }
+}
+
+/** The Journey watch app's releases, tagged "garmin-v1.0.0" and so on, in the same GitHub repository. */
+object GarminRelease {
+    /** Where "Get the watch app" goes when GitHub can't be asked. */
+    const val FALLBACK_URL = "https://github.com/ssethhyy/Journey/releases/tag/garmin-v1.0.0"
+
+    fun isGarmin(release: GitHubRelease): Boolean = release.tagName.startsWith("garmin", ignoreCase = true)
+
+    /** The page of the newest watch app release (by version, then date), or [FALLBACK_URL] when there's none. */
+    fun latestUrl(releases: List<GitHubRelease>): String = releases
+        .filter { !it.draft && isGarmin(it) && it.htmlUrl.isNotBlank() }
+        .maxWithOrNull { a, b ->
+            UpdateLogic.compare(version(a), version(b)).takeIf { it != 0 } ?: a.publishedAt.orEmpty().compareTo(b.publishedAt.orEmpty())
+        }
+        ?.htmlUrl ?: FALLBACK_URL
+
+    /** "garmin-v1.2.0" to "v1.2.0". */
+    private fun version(release: GitHubRelease) = release.tagName.lowercase().removePrefix("garmin").trimStart('-', '_', ' ')
 }
 
 class UpdateException(message: String) : Exception(message)

@@ -368,6 +368,10 @@ object SettingsCatalog {
                 Prefs.GARMIN_ENABLED, "Journey on your Garmin watch", Sym.SyncAlt,
                 "Live tracking, favourite stops and disruptions on a Forerunner 265, through Garmin Connect",
             ),
+            Action(
+                "garmin_get", "Get the watch app", Sym.Download,
+                { "The latest Journey for Garmin release on GitHub, to install on your watch" },
+            ) { openGarminRelease(this) },
             Custom("garmin_link", visible = { it[Prefs.GARMIN_ENABLED] }) { scope -> GarminLinkSetting(scope) },
             Toggle(
                 Prefs.GARMIN_AUTO_OPEN, "Open on the watch when tracking", Sym.NotificationsActive,

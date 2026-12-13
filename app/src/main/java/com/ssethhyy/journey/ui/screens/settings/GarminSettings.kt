@@ -55,7 +55,7 @@ internal fun GarminLinkSetting(scope: SettingsScope) {
         GarminBridge.Status.FAILED -> "Couldn't reach Garmin Connect. Tap to try again"
         GarminBridge.Status.READY -> when {
             !linked -> "Choose your watch, or link from the watch: Journey → Settings → Journey link"
-            state.appInstalled == false -> "$linkedName · Journey isn't on this watch yet: tap to get it"
+            state.appInstalled == false -> "$linkedName · Journey isn't on this watch yet: tap to get the watch app"
             state.linkedConnected -> "$linkedName · connected"
             else -> "$linkedName · not connected right now"
         }
@@ -67,7 +67,7 @@ internal fun GarminLinkSetting(scope: SettingsScope) {
         onClick = {
             when (state.status) {
                 GarminBridge.Status.FAILED, GarminBridge.Status.OFF -> bridge.restart()
-                GarminBridge.Status.READY -> if (linked && state.appInstalled == false) bridge.openStore() else picking = true
+                GarminBridge.Status.READY -> if (linked && state.appInstalled == false) openGarminRelease(scope) else picking = true
                 else -> Unit
             }
         },
@@ -116,5 +116,14 @@ internal fun GarminLinkSetting(scope: SettingsScope) {
                 }
             } else null,
         )
+    }
+}
+
+/** Opens the newest Journey for Garmin release on GitHub (the watch app isn't on the Connect IQ store). */
+internal fun openGarminRelease(scope: SettingsScope) {
+    val container = scope.context.appContainer
+    container.appScope.launch {
+        val url = container.updateManager.garminReleaseUrl()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { openLink(scope.context, url) }
     }
 }

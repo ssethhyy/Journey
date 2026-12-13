@@ -108,7 +108,7 @@ object WelcomeLogic {
 
     /** This version's release notes from GitHub, if they're there (a personal build has none). */
     fun notesFor(releases: List<com.ssethhyy.journey.data.update.GitHubRelease>, version: String): String? =
-        releases.firstOrNull { it.tagName.removePrefix("v").equals(version.removePrefix("v"), ignoreCase = true) }
+        releases.firstOrNull { !com.ssethhyy.journey.data.update.GarminRelease.isGarmin(it) && it.tagName.removePrefix("v").equals(version.removePrefix("v"), ignoreCase = true) }
             ?.body?.trim()?.takeIf { it.isNotEmpty() }
 }
 

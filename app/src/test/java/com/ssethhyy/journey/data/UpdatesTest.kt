@@ -1,5 +1,6 @@
 package com.ssethhyy.journey.data
 
+import com.ssethhyy.journey.data.update.GarminRelease
 import com.ssethhyy.journey.data.update.GitHubAsset
 import com.ssethhyy.journey.data.update.GitHubRelease
 import com.ssethhyy.journey.data.update.GitHubReleasesApi
@@ -64,5 +65,25 @@ class UpdatesTest {
         assertEquals(MdBlock.Bullet("First", "1."), blocks[4])
         assertEquals(MdBlock.Rule, blocks[5])
         assertEquals(MdBlock.Paragraph("Plain *text*."), blocks[6])
+    }
+
+    @Test
+    fun getTheWatchAppOpensTheNewestGarminRelease() {
+        fun garmin(tag: String, published: String = "2026-12-01T00:00:00Z") =
+            GitHubRelease(tagName = tag, htmlUrl = "https://github.com/ssethhyy/Journey/releases/tag/$tag", publishedAt = published)
+        val releases = listOf(release("v2.0.0"), garmin("garmin-v1.0.0"), garmin("garmin-v1.2.0"), garmin("garmin-v1.10.0", "2026-11-01T00:00:00Z"), release("v1.2.0"))
+        assertEquals("https://github.com/ssethhyy/Journey/releases/tag/garmin-v1.10.0", GarminRelease.latestUrl(releases))
+        assertEquals(GarminRelease.FALLBACK_URL, GarminRelease.latestUrl(listOf(release("v2.0.0"))))
+        assertEquals(GarminRelease.FALLBACK_URL, GarminRelease.latestUrl(listOf(garmin("garmin-v3.0.0").copy(draft = true))))
+    }
+
+    @Test
+    fun aWatchAppReleaseIsNeverOfferedAsAPhoneUpdate() {
+        val watch = GitHubRelease(
+            tagName = "garmin-v9.0.0", htmlUrl = "x",
+            assets = listOf(GitHubAsset("app-release.apk", "https://example.com/app.apk", 1)),
+        )
+        assertNull(UpdateLogic.newest(listOf(watch), "1.2.0", includePrereleases = true))
+        assertEquals("2.0.0", UpdateLogic.newest(listOf(watch, release("v2.0.0")), "1.2.0", includePrereleases = false)!!.version)
     }
 }

@@ -1,0 +1,23 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <bitmap id="ModeTrain" filename="mode_train.png"/>
+    <bitmap id="ModeTram" filename="mode_tram.png"/>
+    <bitmap id="ModeBus" filename="mode_bus.png"/>
+    <bitmap id="ModeVline" filename="mode_vline.png"/>
+    <bitmap id="ModeNightBus" filename="mode_nightbus.png"/>
+    <bitmap id="IcWalk" filename="ic_walk.png"/>
+    <bitmap id="IcRun" filename="ic_run.png"/>
+    <bitmap id="IcWarning" filename="ic_warning.png"/>
+    <bitmap id="IcSettings" filename="ic_settings.png"/>
+    <bitmap id="IcStar" filename="ic_star.png"/>
+    <bitmap id="IcLink" filename="ic_link.png"/>
+    <bitmap id="IcCheck" filename="ic_check.png"/>
+    <bitmap id="IcOffline" filename="ic_offline.png"/>
+    <bitmap id="IcRoute" filename="ic_route.png"/>
+    <bitmap id="IcSchedule" filename="ic_schedule.png"/>
+    <bitmap id="GlanceTrain" filename="glance_train.png" scope="glance"/>
+    <bitmap id="GlanceTram" filename="glance_tram.png" scope="glance"/>
+    <bitmap id="GlanceBus" filename="glance_bus.png" scope="glance"/>
+    <bitmap id="GlanceVline" filename="glance_vline.png" scope="glance"/>
+    <bitmap id="GlanceNightBus" filename="glance_nightbus.png" scope="glance"/>
+</drawables>

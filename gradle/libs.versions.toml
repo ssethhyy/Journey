@@ -24,6 +24,8 @@ glance = "1.1.1"
 work = "2.11.2"
 gson = "2.14.0"
 lottie = "6.6.7"
+# Garmin Connect IQ Mobile SDK: talks to the Journey watch app (garmin-app/).
+connectiq = "2.4.0"
 
 [libraries]
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
@@ -62,6 +64,7 @@ androidx-glance-material3 = { group = "androidx.glance", name = "glance-material
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
+garmin-connectiq = { group = "com.garmin.connectiq", name = "ciq-companion-app-sdk", version.ref = "connectiq" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 

@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <!-- The id is the app's identity on the Connect IQ store and to the phone app (GarminBridge.APP_ID). Never change it. -->
+    <iq:application id="59eb768876d64012a7c04e875b03cebb" type="watch-app" name="@Strings.AppName" entry="JourneyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.0.0" version="1.0.0">
+        <iq:products>
+            <iq:product id="fr265"/>
+        </iq:products>
+        <iq:permissions>
+            <!-- Messages to and from Journey on the phone. -->
+            <iq:uses-permission id="Communications"/>
+            <!-- Receives Journey's updates while the app is closed, so the watch has them when you open it. -->
+            <iq:uses-permission id="Background"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

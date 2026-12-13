@@ -18,6 +18,7 @@ signing.properties
 google-services.json
 service-account*.json
 credentials.json
+garmin-app/keys/
 
 # =============================================================================
 # Gradle / Kotlin / Android build output

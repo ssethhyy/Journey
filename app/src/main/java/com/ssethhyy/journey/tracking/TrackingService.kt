@@ -52,6 +52,11 @@ class TrackingManager(private val context: Context) {
     private val _status = MutableStateFlow<TrackingStatus?>(null)
     val status: StateFlow<TrackingStatus?> = _status.asStateFlow()
 
+    private val _detail = MutableStateFlow(com.ssethhyy.journey.garmin.TrackingDetail())
+
+    /** The live departure or journey, distance to the stop and alerts behind [status], for the Garmin watch. */
+    val detail: StateFlow<com.ssethhyy.journey.garmin.TrackingDetail> = _detail.asStateFlow()
+
     fun start(target: TrackingTarget) {
         HapticUtil.performSuccessHaptic(context)
         _target.value = target
@@ -67,9 +72,14 @@ class TrackingManager(private val context: Context) {
         _status.value = status
     }
 
+    internal fun publishDetail(detail: com.ssethhyy.journey.garmin.TrackingDetail) {
+        _detail.value = detail
+    }
+
     internal fun clear() {
         _target.value = null
         _status.value = null
+        _detail.value = com.ssethhyy.journey.garmin.TrackingDetail()
     }
 
     fun canPostNotifications(): Boolean =
@@ -130,6 +140,8 @@ class TrackingService : Service() {
         // Trips you track go on your timeline (Settings → Timeline).
         val recorder = TimelineRecorder(container)
         var journey = (target as? TrackingTarget.Trip)?.let { container.journeyRepository.journey(it.journeyId) }
+        // The latest alert for the Garmin watch (it buzzes once per id).
+        var watchAlert: com.ssethhyy.journey.garmin.WatchAlert? = null
 
         while (scope.isActive) {
             val now = Instant.now()
@@ -179,7 +191,21 @@ class TrackingService : Service() {
             ) {
                 leaveAlertsShown += board.key
                 notifyLeave(board, distance, gates?.takeIf { gateWait > 0 })
+                watchAlert = com.ssethhyy.journey.garmin.WatchAlert("leave", "leave@${board.key}", "Leave now for the ${board.label}")
             }
+            if (status.chip == "Cancelled" && watchAlert?.kind != "cancel") {
+                watchAlert = com.ssethhyy.journey.garmin.WatchAlert("cancel", "cancel@${target.id}", status.title)
+            }
+            manager.publishDetail(
+                com.ssethhyy.journey.garmin.TrackingDetail(
+                    departure = departure,
+                    journey = journey,
+                    distanceMeters = distance?.takeIf { board != null && !status.finished },
+                    leaveAt = if (board != null && distance != null) PaceLogic.leaveAt(distance, board.departs) else null,
+                    walkMinutes = distance?.let { PaceLogic.walkMinutes(it) },
+                    alert = watchAlert,
+                ),
+            )
             if (status != lastStatus) {
                 // Taps on the wrist of the phone: leaving now needs you; arriving is a small "well done".
                 if (status.chip == "Now" && !status.finished && lastStatus?.chip != "Now") HapticUtil.performAttentionHaptic(this@TrackingService)

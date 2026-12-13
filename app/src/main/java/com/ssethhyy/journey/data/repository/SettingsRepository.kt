@@ -148,6 +148,7 @@ enum class SettingsCategory(val title: String) {
     CROWDING("Crowding"),
     GAME("Game"),
     ISLAND("Essentials island"),
+    GARMIN("Garmin watch"),
     MYKI("myki"),
     INTERACTION("Interaction"),
     UPDATES("Updates"),
@@ -266,6 +267,18 @@ object Prefs {
     val ISLAND_ICONS = EnumPref("island_icons", IslandIconStyle.PICTOGRAM, IslandIconStyle.entries)
     val ISLAND_PINNED = BoolPref("island_pinned", false)
     val ISLAND_ALERTS = BoolPref("island_alerts", true)
+
+    // Garmin watch (the Journey app for Forerunner, garmin-app/)
+    val GARMIN_ENABLED = BoolPref("garmin_enabled", false)
+    /** The linked watch: Garmin's device id (a long, as text) and its name. Empty when none is linked. */
+    val GARMIN_DEVICE_ID = StringPref("garmin_device_id")
+    val GARMIN_DEVICE_NAME = StringPref("garmin_device_name")
+    /** Ask the watch to open Journey when tracking starts. */
+    val GARMIN_AUTO_OPEN = BoolPref("garmin_auto_open", true)
+    /** Keep favourites and disruptions on the watch fresh every 15 minutes, even with Journey closed. */
+    val GARMIN_BACKGROUND = BoolPref("garmin_background", true)
+    /** Debug builds: talk to the Connect IQ simulator over ADB instead of a real watch. */
+    val GARMIN_SIMULATOR = BoolPref("garmin_simulator", false)
 
     // Interaction
     val HAPTICS = BoolPref("app_haptics_enabled", true)

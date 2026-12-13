@@ -40,6 +40,7 @@ import com.ssethhyy.journey.data.model.TransportMode
 import com.ssethhyy.journey.ui.components.Sym
 import com.ssethhyy.journey.ui.navigation.Navigator
 import com.ssethhyy.journey.utils.DistanceFormatter
+import kotlinx.coroutines.launch
 
 /** What an action or a dynamic label can reach: the current settings and the things a row might need to do. */
 class SettingsScope(
@@ -362,6 +363,33 @@ object SettingsCatalog {
             Action("island", "Island", Sym.Widgets, { "Live tracking and disruption alerts on the Essentials island" }) { navigator.openIslandSettings() },
         )
 
+        SettingsCategory.GARMIN -> listOf(
+            Toggle(
+                Prefs.GARMIN_ENABLED, "Journey on your Garmin watch", Sym.SyncAlt,
+                "Live tracking, favourite stops and disruptions on a Forerunner 265, through Garmin Connect",
+            ),
+            Custom("garmin_link", visible = { it[Prefs.GARMIN_ENABLED] }) { scope -> GarminLinkSetting(scope) },
+            Toggle(
+                Prefs.GARMIN_AUTO_OPEN, "Open on the watch when tracking", Sym.NotificationsActive,
+                "When you start tracking, the watch asks to open Journey",
+                visible = { it[Prefs.GARMIN_ENABLED] },
+            ),
+            Toggle(
+                Prefs.GARMIN_BACKGROUND, "Keep the watch up to date", Sym.Refresh,
+                "Sends favourites and disruptions every 15 minutes, so the watch has them when your phone isn't around",
+                visible = { it[Prefs.GARMIN_ENABLED] },
+            ),
+            Action("garmin_send", "Send to the watch now", Sym.Upload, opensPage = false, visible = { it[Prefs.GARMIN_ENABLED] && it[Prefs.GARMIN_DEVICE_ID].isNotBlank() }) {
+                val container = context.appContainer
+                container.appScope.launchSend(container) { ok -> toast(if (ok) "Sent to your watch" else "Couldn't reach the watch") }
+            },
+            Toggle(
+                Prefs.GARMIN_SIMULATOR, "Use the Connect IQ simulator", Sym.Info,
+                "Debug builds: talk to the simulator over ADB (adb forward tcp:7381 tcp:7381) instead of a watch",
+                visible = { BuildConfig.DEBUG && it[Prefs.GARMIN_ENABLED] },
+            ),
+        )
+
         SettingsCategory.MYKI -> listOf(
             Action("fares", "Fares and discounts", Sym.ReceiptLong, { "Prices, half-price and free travel, used when you log trips" }) { navigator.openFares() },
         )
@@ -435,4 +463,12 @@ object SettingsCatalog {
     }
 
     private val dynamicColourSupported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+}
+
+/** Sends everything to the watch, then reports back on the main thread. */
+private fun kotlinx.coroutines.CoroutineScope.launchSend(container: com.ssethhyy.journey.AppContainer, done: (Boolean) -> Unit) {
+    launch {
+        val ok = container.garminSync.sendSnapshot()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(ok) }
+    }
 }

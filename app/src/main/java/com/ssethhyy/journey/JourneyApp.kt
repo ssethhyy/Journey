@@ -138,6 +138,10 @@ class AppContainer(
         )
     }
     val trackingManager = TrackingManager(context.applicationContext)
+
+    /** The Journey app on a Garmin watch (Settings → Garmin watch). Does nothing until that's turned on. */
+    val garminBridge = com.ssethhyy.journey.garmin.GarminBridge(context.applicationContext, settingsRepository, appScope)
+    val garminSync by lazy { com.ssethhyy.journey.garmin.GarminSync(context.applicationContext, this, garminBridge) }
     val mykiManager = com.ssethhyy.journey.data.myki.MykiManager(
         mykiRepository,
         fareConfigRepository,
@@ -259,6 +263,9 @@ open class JourneyApp : Application() {
         HapticUtil.initialize(this)
         keepWidgetInSync()
         keepShortcutsInSync()
+        // The Garmin watch app: starts the Connect IQ SDK when the setting is on, so the watch can reach Journey even
+        // when it's closed (Garmin Connect starts the app to deliver the watch's messages).
+        container.garminSync.start(container.appScope)
         if (container.mapRenderingEnabled) limitMapCache()
 
         // Keep runtime-configurable values (haptics, Mapbox token override) in sync with settings.

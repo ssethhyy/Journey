@@ -80,6 +80,8 @@ android {
             optimization {
                 enable = true
             }
+            // Keep rules the libraries don't bring themselves (the Garmin Connect IQ SDK).
+            proguardFiles("proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -129,6 +131,8 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.mapbox.compose)
     implementation(libs.mapbox.maps)
+    // The Journey watch app for Garmin (garmin-app/): messages go through Garmin Connect on the phone.
+    implementation(libs.garmin.connectiq)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

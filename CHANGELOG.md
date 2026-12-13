@@ -24,6 +24,12 @@ All notable changes to Journey are documented here. The format follows
   it. The tracking screen's pages slide up and down with a swipe, with the Forerunner's page dots on the left.
 - **Opens on the watch reliably.** Starting a trip on the phone now sends it to the watch first and then opens Journey
   there, waiting for Garmin Connect if it's still connecting.
+- **The glance follows you.** It can show your closest favourite stop instead of a fixed one (Settings → Glance stop →
+  Closest favourite), leave kinds of stop out (Settings → Closest includes, e.g. no buses), and switch back to a stop
+  you pick. It uses the watch's or phone's last known location (never turns GPS on), works it out at most every
+  5 minutes and only while the glance is shown. On the phone, *Share location with the watch* turns the phone's part
+  off.
+- **A privacy policy for the watch app** (`garmin-app/PRIVACY.md`).
 - **The glance shows what kind of stop it is.** The PTV train, tram, bus, V/Line or night bus pictogram sits before
   the stop's (or the tracked trip's) name.
 - **A Journey glance.** In the watch's glance list: the trip you're tracking, or else the next services from a stop

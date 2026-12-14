@@ -32,6 +32,14 @@ The biggest update yet. It installs straight over 1.2.0 or the 1.2.1 beta, keepi
   it. The tracking screen's pages slide up and down with a swipe, with the Forerunner's page dots on the left.
 - **Opens on the watch reliably.** Starting a trip on the phone now sends it to the watch first and then opens Journey
   there, waiting for Garmin Connect if it's still connecting.
+- **Watch app 1.1.0: straight to tracking.** Starting a trip on the phone opens the tracking screen on the watch at
+  once, from wherever you are in the app, and opening Journey while a trip is tracked lands on tracking (Back goes to
+  the list) instead of the list.
+- **Watch: which way it's going.** Trains show a dot in their line's colour and where they're going ("To Flinders
+  Street") on stops, the glance and the tracking pill, instead of a line name that runs both ways; trams and buses show
+  their number and where they're going ("96 to St Kilda Beach").
+- **Watch: faster.** Saved data is read once and kept in memory, and lists rebuild only when something changes, so
+  scrolling and dragging are smoother.
 - **The glance follows you.** It can show your closest favourite stop instead of a fixed one (Settings → Glance stop →
   Closest favourite), leave kinds of stop out (Settings → Closest includes, e.g. no buses), and switch back to a stop
   you pick. It uses the watch's or phone's last known location (never turns GPS on), works it out at most every

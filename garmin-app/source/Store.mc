@@ -58,8 +58,37 @@ module Store {
         return Time.now().value();
     }
 
+    // Saved values, kept in memory once read: Storage reads deserialise every time, and the screens read the same
+    // few values many times a second while you scroll. Writes go through put/del to keep this in step; when the
+    // background service writes in its own process, the app calls flush() (onStorageChanged).
+    var _cache as Dictionary = {};
+    // Goes up whenever something saved changes, so screens know to rebuild.
+    var rev as Number = 0;
+
     function get(key as String) as PropertyValueType {
-        return Application.Storage.getValue(key);
+        if (_cache.hasKey(key)) {
+            return _cache[key] as PropertyValueType;
+        }
+        var v = Application.Storage.getValue(key);
+        _cache[key] = v;
+        return v;
+    }
+
+    function put(key as String, v as PropertyValueType) as Void {
+        Application.Storage.setValue(key, v);
+        _cache[key] = v;
+        rev++;
+    }
+
+    function del(key as String) as Void {
+        Application.Storage.deleteValue(key);
+        _cache[key] = null;
+        rev++;
+    }
+
+    function flush() as Void {
+        _cache = {};
+        rev++;
     }
 
     function isLinked() as Boolean {
@@ -107,49 +136,49 @@ module Store {
         }
         if (kind.equals("unlink")) {
             clear();
-            Application.Storage.setValue(K_LINKED, false);
+            put(K_LINKED, false);
             return true;
         }
         if (kind.equals("link")) {
-            Application.Storage.setValue(K_LINKED, true);
+            put(K_LINKED, true);
         } else if (!isLinked()) {
             // Not linked yet: nothing from the phone is shown until you link in Settings (or from the phone).
             return false;
         }
         if (d.hasKey("fv")) {
-            Application.Storage.setValue(K_FAVS, d["fv"] as PropertyValueType);
+            put(K_FAVS, d["fv"] as PropertyValueType);
             // New stops or a new phone location: the glance works out the closest again next time it's seen.
-            Application.Storage.deleteValue(K_NEAR_T);
+            del(K_NEAR_T);
         }
         if (d["me"] instanceof Array) {
-            Application.Storage.setValue(K_ME, d["me"] as PropertyValueType);
+            put(K_ME, d["me"] as PropertyValueType);
         }
         if (d.hasKey("ds")) {
-            Application.Storage.setValue(K_DIS, d["ds"] as PropertyValueType);
+            put(K_DIS, d["ds"] as PropertyValueType);
         }
         if (kind.equals("end")) {
-            Application.Storage.setValue(K_TRACK, null);
+            put(K_TRACK, null);
         } else if (d.hasKey("tr")) {
-            Application.Storage.setValue(K_TRACK, d["tr"] as PropertyValueType);
+            put(K_TRACK, d["tr"] as PropertyValueType);
         }
-        Application.Storage.setValue(K_RX, now());
+        put(K_RX, now());
         if (d["ts"] instanceof Number) {
-            Application.Storage.setValue(K_PHONE_TS, d["ts"] as Number);
+            put(K_PHONE_TS, d["ts"] as Number);
         }
         return true;
     }
 
     // Forgets everything from the phone (Settings → Clear saved data, or unlinking).
     function clear() as Void {
-        Application.Storage.deleteValue(K_TRACK);
-        Application.Storage.deleteValue(K_FAVS);
-        Application.Storage.deleteValue(K_DIS);
-        Application.Storage.deleteValue(K_RX);
-        Application.Storage.deleteValue(K_PHONE_TS);
-        Application.Storage.deleteValue(K_ALERT_SEEN);
-        Application.Storage.deleteValue(K_ME);
-        Application.Storage.deleteValue(K_NEAR);
-        Application.Storage.deleteValue(K_NEAR_T);
+        del(K_TRACK);
+        del(K_FAVS);
+        del(K_DIS);
+        del(K_RX);
+        del(K_PHONE_TS);
+        del(K_ALERT_SEEN);
+        del(K_ME);
+        del(K_NEAR);
+        del(K_NEAR_T);
     }
 
     function nearestMode() as Boolean {

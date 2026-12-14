@@ -30,7 +30,7 @@ module Settings {
     }
 
     function version() as String {
-        return "1.0.0";
+        return "1.1.0";
     }
 
     function glanceStopName() as String {
@@ -86,9 +86,9 @@ class SettingsDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         if (id == :vibe) {
-            Application.Storage.setValue(Store.K_VIBE, (item as WatchUi.ToggleMenuItem).isEnabled());
+            Store.put(Store.K_VIBE, (item as WatchUi.ToggleMenuItem).isEnabled());
         } else if (id == :auto) {
-            Application.Storage.setValue(Store.K_AUTO_TRACK, (item as WatchUi.ToggleMenuItem).isEnabled());
+            Store.put(Store.K_AUTO_TRACK, (item as WatchUi.ToggleMenuItem).isEnabled());
         } else if (id == :link) {
             if (Store.isLinked()) {
                 WatchUi.pushView(new WatchUi.Confirmation("Unlink from Journey?"), new UnlinkDelegate(), WatchUi.SLIDE_UP);
@@ -149,7 +149,7 @@ class GlanceStopDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     function onSelect(item as WatchUi.MenuItem) as Void {
-        Application.Storage.setValue(Store.K_GLANCE_STOP, item.getId() as String);
+        Store.put(Store.K_GLANCE_STOP, item.getId() as String);
         Near.reset();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         // Settings shows "Closest includes" only for the closest favourite: rebuild it with the new choice.
@@ -175,7 +175,7 @@ class KindsDelegate extends WatchUi.Menu2InputDelegate {
         } else {
             skip |= (1 << md);
         }
-        Application.Storage.setValue(Store.K_GLANCE_SKIP, skip);
+        Store.put(Store.K_GLANCE_SKIP, skip);
         Near.reset();
         _row.setSubLabel(Settings.kindsName());
     }
@@ -188,8 +188,9 @@ class DemoMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
-        Settings.loadDemo(id == :svc ? 0 : (id == :trip ? 1 : 2));
+        // Close the menu first, so the tracking screen the demo trip opens stays in front.
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        Settings.loadDemo(id == :svc ? 0 : (id == :trip ? 1 : 2));
     }
 }
 
@@ -202,7 +203,7 @@ class UnlinkDelegate extends WatchUi.ConfirmationDelegate {
         if (response == WatchUi.CONFIRM_YES) {
             Link.send({ "k" => "unlink" });
             Store.clear();
-            Application.Storage.setValue(Store.K_LINKED, false);
+            Store.put(Store.K_LINKED, false);
             WatchUi.requestUpdate();
         }
         return true;

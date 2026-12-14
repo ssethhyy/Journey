@@ -11,6 +11,8 @@ import Toybox.WatchUi;
 
 (:background, :glance)
 class JourneyApp extends Application.AppBase {
+    // True once the full app (not the glance or background service) is running, so screens are there to update.
+    hidden var _ui as Boolean = false;
 
     function initialize() {
         AppBase.initialize();
@@ -38,22 +40,29 @@ class JourneyApp extends Application.AppBase {
         if (Background has :registerForPhoneAppMessageEvent) {
             Background.registerForPhoneAppMessageEvent();
         }
+        _ui = true;
         Link.start();
         if (!Store.isLinked()) {
             return [new LinkView(), new LinkDelegate()];
         }
-        var home = new HomeView();
-        // Opened by Journey (or while a trip is tracked): straight to the trip, with Back going to the list.
+        // While a trip is tracked (and whenever Journey opens the app for one), it opens on the tracking screen
+        // itself, with Back going to the list. Otherwise the list, as before.
         if (Store.autoTrack() && Store.isTracking()) {
-            Link.pendingTrack = true;
+            var tv = new TrackView();
+            tv.root = true;
+            return [tv, new TrackDelegate(tv)];
         }
+        var home = new HomeView();
         return [home, new HomeDelegate(home)];
     }
 
     // The background service wrote what the phone sent while both were running.
     (:typecheck(false))
     function onStorageChanged() as Void {
-        Link.onData();
+        Store.flush();
+        if (_ui) {
+            Link.onData();
+        }
     }
 
     (:typecheck(false))
@@ -61,6 +70,8 @@ class JourneyApp extends Application.AppBase {
         if (data != null) {
             Store.apply(data);
         }
-        Link.onData();
+        if (_ui) {
+            Link.onData();
+        }
     }
 }

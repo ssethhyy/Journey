@@ -94,11 +94,13 @@ class JourneyGlance extends WatchUi.GlanceView {
                 accent = modeColour(md);
                 var ln = s["ln"] as String;
                 var hd = s["hd"] as String;
-                label = (ln.equals("") ? "JOURNEY" : (hd.equals("") ? ln : ln + " · " + hd)).toUpper();
+                // Which way it's going: "TO FLINDERS STREET" for trains, "96 · ST KILDA BEACH" for trams and buses.
+                var name = Words.service(ln, hd, md);
+                label = (ln.equals("") ? "JOURNEY" : (Words.isTrain(md) || hd.equals("") ? name : ln + " · " + hd)).toUpper();
                 value = words[0];
-                // The label already names the line: lead with the time ("In 6 min").
-                if (!ln.equals("") && value.length() > ln.length() && value.substring(0, ln.length() + 1).equals(ln + " ")) {
-                    var rest = value.substring(ln.length() + 1, value.length()) as String;
+                // The label already names the service: lead with the time ("In 6 min").
+                if (!name.equals("") && value.length() > name.length() && value.substring(0, name.length() + 1).equals(name + " ")) {
+                    var rest = value.substring(name.length() + 1, value.length()) as String;
                     value = rest.substring(0, 1).toUpper() + rest.substring(1, rest.length());
                 }
                 detail = words[1];
@@ -126,8 +128,9 @@ class JourneyGlance extends WatchUi.GlanceView {
                         if ((flags & 2) == 0 && (flags & 1) != 0 && dl instanceof Number && (dl as Number) > 0) {
                             value += " · " + (dl as Number).format("%d") + " late";
                         }
-                        detail = Store.str(d, 0, "");
-                        var then = Words.nextSummary(next, t);
+                        var smd = Store.num(f, "md", 0);
+                        detail = Words.isTrain(smd) ? "To " + Store.str(d, 1, "") : Store.str(d, 0, "");
+                        var then = Words.nextSummary(next, t, smd);
                         var i = then.find(", then ");
                         if (i != null) {
                             detail += ", then " + then.substring(i + 7, then.length());

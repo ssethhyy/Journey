@@ -317,10 +317,20 @@ module Ui {
     var _pills as Dictionary = {};
 
     // The pill, centred on [cx, cy], at least as wide as the watch's (128 px) and wide enough for [s].
-    function pacePill(dc as Graphics.Dc, cx as Number, cy as Number, s as String, mode as Number) as Void {
+    // [dot] is a line colour drawn before the text, or -1 for none. Long text steps down a size or two to fit the
+    // pill, which stays inside the round screen at its height (260 px wide at most).
+    function pacePill(dc as Graphics.Dc, cx as Number, cy as Number, s as String, mode as Number, dot as Number) as Void {
+        var dw = dot >= 0 ? 22 : 0;
+        var sizes = [38, 32, 28];
         var font = vector("RobotoRegular", 38, Graphics.FONT_TINY);
-        var w = dc.getTextWidthInPixels(s, font) + 48;
-        w = w < 128 ? 128 : (w > 330 ? 330 : w);
+        for (var i = 0; i < sizes.size(); i++) {
+            font = vector("RobotoRegular", sizes[i] as Number, Graphics.FONT_TINY);
+            if (dc.getTextWidthInPixels(s, font) + dw + 48 <= 260) {
+                break;
+            }
+        }
+        var w = dc.getTextWidthInPixels(s, font) + dw + 48;
+        w = w < 128 ? 128 : (w > 260 ? 260 : w);
         w = (w / 4) * 4;
         var h = 48;
         if (Graphics has :createBufferedBitmap) {
@@ -348,7 +358,48 @@ module Ui {
             dc.drawRoundedRectangle(cx - w / 2, cy - h / 2, w, h, h / 2);
             dc.setPenWidth(1);
         }
-        text(dc, cx, cy - 1, font, fit(dc, s, font, w - 36), WHITE, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var shown = fit(dc, s, font, w - 36 - dw);
+        var tx = cx + dw / 2;
+        if (dot >= 0) {
+            lineDot(dc, tx - dc.getTextWidthInPixels(shown, font) / 2 - 15, cy, 7, dot);
+        }
+        text(dc, tx, cy - 1, font, shown, WHITE, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // A train line's colour, by PTV's line groups, so the dot shows which line it is.
+    function lineColour(ln as String, md as Number) as Number {
+        if (md == 3) {
+            return 0xB54CC4;   // V/Line
+        }
+        if (md != 0) {
+            return modeColour(md);
+        }
+        var groups = [
+            ["Hurstbridge Mernda", 0xE0262E],                                 // Clifton Hill: red
+            ["Frankston Werribee Williamstown Stony Point", 0x16A34A],        // Cross-city: green
+            ["Cranbourne Pakenham Sunbury", 0x2BA6DE],                        // Caulfield / Metro Tunnel: light blue
+            ["Alamein Belgrave Glen Waverley Lilydale", 0x2F5FCC],            // Burnley: dark blue
+            ["Craigieburn Upfield Flemington", 0xFFB81C],                     // Northern: yellow
+            ["Sandringham", 0xF279B0],                                        // Sandringham: pink
+        ];
+        for (var i = 0; i < groups.size(); i++) {
+            var g = groups[i] as Array;
+            if (!ln.equals("") && (g[0] as String).find(ln) != null) {
+                return g[1] as Number;
+            }
+        }
+        return modeColour(0);
+    }
+
+    function lineDot(dc as Graphics.Dc, x as Number, cy as Number, r as Number, colour as Number) as Void {
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(true);
+        }
+        dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x, cy, r);
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(false);
+        }
     }
 
     // Row by row: the outer stadium in the outline's colour, the inner one (3 px in) in the fill's, both graded

@@ -23,7 +23,6 @@ class FrList extends WatchUi.View {
     var items as Array<Dictionary> = [];
     var sel as Number = 0;
     hidden var _timer as Timer.Timer or Null;
-    hidden var _ticks as Number = 0;
     // Smooth scrolling: rows are drawn [_shift] px from where they settle, easing to 0.
     hidden var _shift as Float = 0.0;
     hidden var _anim as Timer.Timer or Null;
@@ -46,11 +45,23 @@ class FrList extends WatchUi.View {
     function open(item as Dictionary) as Void {
     }
 
-    function onShow() as Void {
+    // Rows are rebuilt only when something saved changed (Store.rev) or the minutes may have ticked over, not on
+    // every frame: scrolling and dragging then only draw.
+    hidden var _rev as Number = -1;
+    hidden var _builtAt as Number = 0;
+
+    function rebuild() as Void {
         items = build();
+        _rev = Store.rev;
+        _builtAt = Store.now();
         clampSel();
+    }
+
+    function onShow() as Void {
+        Link.trackShowing = false;
+        rebuild();
         _timer = new Timer.Timer();
-        (_timer as Timer.Timer).start(method(:tick), 1000, true);
+        (_timer as Timer.Timer).start(method(:tick), 15000, true);
     }
 
     function onHide() as Void {
@@ -150,18 +161,9 @@ class FrList extends WatchUi.View {
         return System.getTimer() - _dragAt < 400;
     }
 
-    // Every second: open the tracking screen when asked; redraw the minutes every 15 s.
+    // Every 15 s: redraw the minutes.
     function tick() as Void {
-        _ticks += 1;
-        if (Link.pendingTrack && Store.isTracking()) {
-            Link.pendingTrack = false;
-            var v = new TrackView();
-            WatchUi.pushView(v, new TrackDelegate(v), WatchUi.SLIDE_UP);
-            return;
-        }
-        if (_ticks % 15 == 0) {
-            WatchUi.requestUpdate();
-        }
+        WatchUi.requestUpdate();
     }
 
     function selectable(i as Number) as Boolean {
@@ -208,8 +210,9 @@ class FrList extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        items = build();
-        clampSel();
+        if (_rev != Store.rev || Store.now() - _builtAt >= 15) {
+            rebuild();
+        }
         Ui.clear(dc);
         var h = dc.getHeight();
         var mid = h / 2;
@@ -275,13 +278,22 @@ class FrList extends WatchUi.View {
 
         if (kind.equals("dep")) {
             var x0 = 62;
-            var lw = Ui.badge(dc, x0, cy - 19, str(it, "ln"), it["md"] as Number, Graphics.FONT_XTINY);
-            var tx = x0 + lw + 10;
+            var md = it["md"] as Number;
+            var ln = str(it, "ln");
+            var dest = str(it, "t");
+            var tx;
+            // Trains: a dot in the line's colour, then where it's going ("To Flinders Street"), since the line
+            // name runs both ways. Trams and buses: their number, then where they're going.
+            if (Words.isTrain(md)) {
+                Ui.lineDot(dc, x0 + 8, cy - 19, 8, Ui.lineColour(ln, md));
+                tx = x0 + 26;
+                dest = "To " + dest;
+            } else {
+                tx = x0 + Ui.badge(dc, x0, cy - 19, ln, md, Graphics.FONT_XTINY) + 10;
+            }
             var mins = str(it, "m");
             var room = right - tx - dc.getTextWidthInPixels(mins, lf) - 12;
-            var dest = str(it, "t");
-            // Trains are badged with their line, which is usually where they're going: say it once.
-            if (!dest.equals(str(it, "ln")) && room >= 48) {
+            if (room >= 40) {
                 Ui.text(dc, tx, cy - 19, lf, Ui.fit(dc, dest, lf, room), Ui.WHITE, leftJ);
             }
             Ui.text(dc, right, cy - 19, lf, mins, it["c"] as Number, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);

@@ -27,14 +27,14 @@ module Near {
         if (last instanceof Number && t - last < EVERY && t >= last) {
             return;
         }
-        Application.Storage.setValue(Store.K_NEAR_T, t);
+        Store.put(Store.K_NEAR_T, t);
         var here = whereAmI(t);
         if (here == null) {
             return;   // keep the last answer (or the first favourite)
         }
         var best = closest(Store.favourites(), here as Array, Store.glanceSkip());
         if (best != null) {
-            Application.Storage.setValue(Store.K_NEAR, best);
+            Store.put(Store.K_NEAR, best);
         }
     }
 
@@ -91,6 +91,6 @@ module Near {
 
     // Forget the answer, so the next glance works it out straight away (after a settings change).
     function reset() as Void {
-        Application.Storage.deleteValue(Store.K_NEAR_T);
+        Store.del(Store.K_NEAR_T);
     }
 }

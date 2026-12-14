@@ -12,10 +12,20 @@ import Toybox.WatchUi;
 // Words for a trip's state, shared by the list row and the glance.
 (:glance)
 module Words {
+    function isTrain(md as Number) as Boolean {
+        return md == 0 || md == 3;
+    }
+
+    // How a service is named so you can tell which way it's going: trains by where they're going ("To Flinders
+    // Street"), since the line name ("Hurstbridge") runs both ways; trams and buses by their number.
+    function service(ln as String, hd as String, md as Number) as String {
+        return isTrain(md) && !hd.equals("") ? "To " + hd : ln;
+    }
+
     function headline(s as Dictionary, t as Number) as Array<String> {
         var ph = s["ph"] as Number;
         var at = s["at"] as Number;
-        var ln = s["ln"] as String;
+        var ln = service(s["ln"] as String, s["hd"] as String, s["md"] as Number);
         var st = s["st"] as String;
         var pf = s["pf"] as String;
         var left = mins(at - t);
@@ -49,15 +59,15 @@ module Words {
         return (m / 60).format("%d") + " h " + (m % 60).format("%d");
     }
 
-    // "96 in 3 min, then 11, 19"
-    function nextSummary(next as Array, t as Number) as String {
+    // "96 3 min, then 11, 19", or for trains "To Flinders Street · 3 min, then 11, 19"
+    function nextSummary(next as Array, t as Number, md as Number) as String {
         if (next.size() == 0) {
             return "No departures soon";
         }
         var first = next[0] as Array;
         var flags = Store.num(first, 5, 0);
         var m0 = mins(Store.num(first, 2, t) - t);
-        var s = Store.str(first, 0, "") + " " + ((flags & 2) != 0 ? "cancelled" : (m0.equals("Now") ? "now" : m0));
+        var s = (isTrain(md) ? "To " + Store.str(first, 1, "") + " ·" : Store.str(first, 0, "")) + " " + ((flags & 2) != 0 ? "cancelled" : (m0.equals("Now") ? "now" : m0));
         var more = "";
         for (var i = 1; i < next.size() && i < 3; i++) {
             var m = (Store.num(next[i] as Array, 2, t) - t + 30) / 60;
@@ -69,6 +79,8 @@ module Words {
 
 class TrackView extends WatchUi.View {
     var page as Number = 0;
+    // The app opened on this screen (a trip was being tracked): Back goes to the list instead of leaving the app.
+    var root as Boolean = false;
     hidden var _timer as Timer.Timer or Null;
 
     function initialize() {
@@ -81,7 +93,7 @@ class TrackView extends WatchUi.View {
     }
 
     function onShow() as Void {
-        Link.pendingTrack = false;
+        Link.trackShowing = true;
         _timer = new Timer.Timer();
         (_timer as Timer.Timer).start(method(:tick), 1000, true);
     }
@@ -95,7 +107,6 @@ class TrackView extends WatchUi.View {
 
     // Every second: the countdown, and the alerts the watch raises itself so they work offline.
     function tick() as Void {
-        Link.pendingTrack = false;
         var tr = Store.track();
         if (tr != null) {
             var t = Store.now();
@@ -161,7 +172,11 @@ class TrackView extends WatchUi.View {
         var centre = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var cap = Ui.caption();
 
-        Ui.pacePill(dc, cx, 70, ln.equals("") ? "Walk" : ln, md);
+        // The pill says which way it's going: a train's line colour and where it's headed ("● To Flinders Street"),
+        // a tram or bus's number and where it's headed ("96 to St Kilda Beach").
+        var hd = s["hd"] as String;
+        var pill = ln.equals("") ? "Walk" : (Words.isTrain(md) && !hd.equals("") ? "To " + hd : (hd.equals("") ? ln : ln + " to " + hd));
+        Ui.pacePill(dc, cx, 70, pill, md, Words.isTrain(md) && !ln.equals("") ? Ui.lineColour(ln, md) : -1);
 
         if (ph >= Store.PH_DEPARTED) {
             var word = ph == Store.PH_ARRIVED ? "Arrived" : (ph == Store.PH_CANCELLED ? "Cancelled" : "Departed");
@@ -361,6 +376,12 @@ class TrackView extends WatchUi.View {
     }
 
     // Pages slide up and down like the watch's own data screens: a new view, switched in with the slide animation.
+    // Replaces the tracking screen with the list (when the app opened on it).
+    static function toHome() as Void {
+        var home = new HomeView();
+        WatchUi.switchToView(home, new HomeDelegate(home), WatchUi.SLIDE_RIGHT);
+    }
+
     function nextPage(by as Number) as Void {
         var n = pages();
         var next = page + by;
@@ -369,6 +390,7 @@ class TrackView extends WatchUi.View {
         }
         var v = new TrackView();
         v.page = next;
+        v.root = root;
         WatchUi.switchToView(v, new TrackDelegate(v), by > 0 ? WatchUi.SLIDE_UP : WatchUi.SLIDE_DOWN);
     }
 }
@@ -391,13 +413,22 @@ class TrackDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    // Opened straight on tracking: Back goes to the list, not out of the app.
+    function onBack() as Boolean {
+        if (_view.root) {
+            TrackView.toHome();
+            return true;
+        }
+        return false;
+    }
+
     function onSelect() as Boolean {
         var menu = new WatchUi.Menu2({ :title => "Tracking" });
         menu.addItem(new WatchUi.MenuItem("Refresh", "Ask Journey for live times", :refresh, null));
         if (Store.track() != null) {
             menu.addItem(new WatchUi.MenuItem("Stop tracking", "On the phone too", :stop, null));
         }
-        WatchUi.pushView(menu, new TrackMenuDelegate(), WatchUi.SLIDE_UP);
+        WatchUi.pushView(menu, new TrackMenuDelegate(_view.root), WatchUi.SLIDE_UP);
         return true;
     }
 
@@ -412,8 +443,11 @@ class TrackDelegate extends WatchUi.BehaviorDelegate {
 }
 
 class TrackMenuDelegate extends WatchUi.Menu2InputDelegate {
-    function initialize() {
+    hidden var _root as Boolean;
+
+    function initialize(root as Boolean) {
         Menu2InputDelegate.initialize();
+        _root = root;
     }
 
     function onSelect(item as WatchUi.MenuItem) as Void {
@@ -423,9 +457,13 @@ class TrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :stop) {
             Link.send({ "k" => "untrack" });
-            Toybox.Application.Storage.setValue(Store.K_TRACK, null);
+            Store.put(Store.K_TRACK, null);
             WatchUi.popView(WatchUi.SLIDE_DOWN);
-            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            if (_root) {
+                TrackView.toHome();
+            } else {
+                WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            }
         }
     }
 }

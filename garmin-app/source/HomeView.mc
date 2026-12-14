@@ -38,7 +38,7 @@ class HomeView extends FrList {
             rows.add({
                 "kind" => "stop", "go" => "stop", "i" => i,
                 "t" => Store.str(f, "n", "Stop"), "md" => Store.num(f, "md", 0),
-                "d" => next, "s" => Words.nextSummary(next, t),
+                "d" => next, "s" => Words.nextSummary(next, t, Store.num(f, "md", 0)),
             });
         }
         if (favs.size() == 0) {

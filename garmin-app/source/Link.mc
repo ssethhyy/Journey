@@ -33,8 +33,8 @@ module Link {
 
     var started as Boolean = false;
     var lastError as String or Null = null;
-    // Set when the tracking screen should open (Journey opened the app for a trip, or a new trip started).
-    var pendingTrack as Boolean = false;
+    // True while the tracking screen (or its menu) is in front, so a new trip doesn't open a second one.
+    var trackShowing as Boolean = false;
     // While linking from the watch: when the request went out.
     var linkingSince as Number = 0;
     var _lastTrackId as String = "";
@@ -71,15 +71,26 @@ module Link {
     function onData() as Void {
         var tr = Store.track();
         var id = tr != null ? Store.str(tr, "id", "") : "";
-        if (!id.equals("") && !id.equals(_lastTrackId) && Store.autoTrack()) {
-            // A new trip: show it.
-            pendingTrack = true;
-        }
+        var fresh = !id.equals("") && !id.equals(_lastTrackId);
         _lastTrackId = id;
+        if (fresh && Store.autoTrack() && Store.isTracking()) {
+            showTrack();
+        }
         if (tr != null) {
             phoneAlert(tr);
         }
         WatchUi.requestUpdate();
+    }
+
+    // A trip started on the phone: straight to the tracking screen, from wherever you are in the app.
+    function showTrack() as Void {
+        if (trackShowing) {
+            WatchUi.requestUpdate();
+            return;
+        }
+        var v = new TrackView();
+        WatchUi.pushView(v, new TrackDelegate(v), WatchUi.SLIDE_UP);
+        buzz(1);
     }
 
     function send(payload as Dictionary) as Void {
@@ -140,7 +151,7 @@ module Link {
         while (list.size() > 8) {
             list = list.slice(1, null);
         }
-        Toybox.Application.Storage.setValue(Store.K_ALERT_SEEN, list);
+        Store.put(Store.K_ALERT_SEEN, list);
         return true;
     }
 

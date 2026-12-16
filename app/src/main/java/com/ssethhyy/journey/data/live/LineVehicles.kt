@@ -1,8 +1,9 @@
 /*
  * Feature Module: Live
  * File: LineVehicles.kt
- * Description: Every live vehicle on a line, for when the map is showing that line (not only the one service you're
- * tracking).
+ * Description: Live-position logic for the vehicles on a line: matching the live feed's vehicles to a PTV line, which way
+ * each is going, and the running speeds learned on each line. (The map no longer shows every vehicle on a line; this is
+ * kept for the live tracking logic to build on.)
  *
  * Which vehicles: Transport Victoria's GTFS Realtime feed names each vehicle's route ("aus:vic:vic-02-SUY:" for the
  * Sunbury line, "aus:vic:vic-03-86:" for the 86 tram, "903" for the 903 bus); PTV calls the same route "2-SUY", "3-086"

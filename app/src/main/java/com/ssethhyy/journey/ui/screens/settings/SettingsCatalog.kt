@@ -230,23 +230,6 @@ object SettingsCatalog {
             Toggle(Prefs.MAP_FOLLOWS_THEME, "Night map in dark theme", Sym.Map, "Switch the map lighting with the app theme"),
             Toggle(Prefs.MAP_3D_BUILDINGS, "3D buildings", Sym.Layers, "Buildings stand up off the map, most visible when it tilts"),
             Toggle(Prefs.MAP_RENDER_3D_VEHICLES, "Render 3D Vehicles", Sym.ViewInAr, "Some tracked vehicles are displayed as a 3D model in the map view", experimental = true),
-            Toggle(
-                Prefs.LINE_VEHICLES, "Live vehicles on a line", Sym.Route,
-                "Showing a line on the map and zoomed in: every train, tram or bus on it, live (as carriages, or their icon)",
-            ),
-            Modes(Prefs.LINE_VEHICLE_MODES, "Live vehicles for", visible = { it[Prefs.LINE_VEHICLES] }),
-            Slider(
-                Prefs.LINE_VEHICLES_ZOOM, "Show them from", Sym.ZoomIn, step = 1,
-                valueLabel = {
-                    when {
-                        it <= 11 -> "Zoom $it (several suburbs)"
-                        it <= 13 -> "Zoom $it (a suburb)"
-                        it <= 14 -> "Zoom $it (a neighbourhood)"
-                        else -> "Zoom $it (a few streets)"
-                    }
-                },
-                visible = { it[Prefs.LINE_VEHICLES] },
-            ),
             Toggle(Prefs.MAP_CARRIAGES, "Carriages on the map", Sym.Train, "A tracked train, tram or bus is drawn as its carriages, to scale, moving along the track"),
             Choice(
                 Prefs.CONSIST_SOURCE, "Carriages from", Sym.Tune, label = { it.label },

@@ -784,11 +784,7 @@ fun MapScreen(isActive: Boolean, modifier: Modifier = Modifier) {
                     }
                 },
             ) {
-                mapLine?.let {
-                    MapLineLayer(it)
-                    // Every live train, tram or bus on the line, once zoomed in (Settings → Map).
-                    LineVehiclesLayer(it, active = isActive)
-                }
+                mapLine?.let { MapLineLayer(it) }
                 // ---- Journey route lines (only when a journey is active) -------------
                 if (overlay == MapOverlay.JOURNEY) {
                     journey?.let { j ->

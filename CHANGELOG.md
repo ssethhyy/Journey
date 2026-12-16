@@ -6,6 +6,15 @@ All notable changes to Journey are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Live vehicles on any line.** Show a line on the map (from search, a stop or anywhere) and zoom in, and every train,
+  tram or bus on it appears live, as its carriages (or its icon, with *Carriages on the map* off), each moving
+  smoothly along the track: braking into stops, waiting, pulling away, and corrected by every live position. Positions
+  come from Transport Victoria's GTFS Realtime feed, dated when they were recorded; which way each one is going
+  comes from its bearing or its movement. Running speeds learned on each line are kept, so vehicles start at the
+  line's real speed. The feed is read once for everything shown, only while zoomed in and the map is open.
+  Settings → *Map*: *Live vehicles on a line*, which modes, and the zoom they appear from.
+
 ## [2.0.0] - 2026-12-13
 
 The biggest update yet. It installs straight over 1.2.0 or the 1.2.1 beta, keeping your data. Release notes:

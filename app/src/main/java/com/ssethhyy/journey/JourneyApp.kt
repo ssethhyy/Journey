@@ -101,6 +101,8 @@ class AppContainer(
     /** When trains are likely to close a crossing's boom gates. */
     val boomGates by lazy { com.ssethhyy.journey.data.infra.BoomGateRepository(ptvRepository) }
     val placesRepository = PlacesRepository(context)
+    /** How fast vehicles really run on each line, learned from the live feed and kept between sessions. */
+    val lineSpeeds by lazy { com.ssethhyy.journey.data.live.LineSpeedStore(context.applicationContext) }
     /** Which lines from a stop get you to your saved places. */
     val placeLines by lazy { com.ssethhyy.journey.data.places.PlaceLineFinder(ptvRepository) }
     /** Your trips, recorded while you track services and journeys. */

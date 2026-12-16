@@ -190,6 +190,12 @@ object Prefs {
     val MAP_RENDER_3D_VEHICLES = BoolPref("map_render_3d_vehicles", false)
     val MAP_3D_BUILDINGS = BoolPref("map_3d_buildings", true)
 
+    // Live vehicles on a line shown on the map
+    val LINE_VEHICLES = BoolPref("line_vehicles", true)
+    val LINE_VEHICLE_MODES = ModesPref("line_vehicle_modes")
+    /** The map zoom they appear from. */
+    val LINE_VEHICLES_ZOOM = IntPref("line_vehicles_zoom", 13, 11..16)
+
     // Your places and lines
     /** Saved place ids, most important first (the rest follow: Home, Work, then as saved). */
     val PLACE_ORDER = StringListPref("place_order")
@@ -356,6 +362,9 @@ data class AppSettings(
     val mapRender3dVehicles: Boolean = Prefs.MAP_RENDER_3D_VEHICLES.default,
     /** 3D buildings on the Map tab. */
     val map3dBuildings: Boolean = Prefs.MAP_3D_BUILDINGS.default,
+    val lineVehicles: Boolean = Prefs.LINE_VEHICLES.default,
+    val lineVehicleModes: Set<TransportMode> = Prefs.LINE_VEHICLE_MODES.default,
+    val lineVehiclesZoom: Int = Prefs.LINE_VEHICLES_ZOOM.default,
     val placeOrder: List<String> = Prefs.PLACE_ORDER.default,
     val placeHidden: List<String> = Prefs.PLACE_HIDDEN.default,
     val primaryLines: List<String> = Prefs.PRIMARY_LINES.default,
@@ -484,6 +493,9 @@ class SettingsRepository(context: Context) {
             mapFollowsTheme = Prefs.MAP_FOLLOWS_THEME.read(p),
             mapRender3dVehicles = Prefs.MAP_RENDER_3D_VEHICLES.read(p),
             map3dBuildings = Prefs.MAP_3D_BUILDINGS.read(p),
+            lineVehicles = Prefs.LINE_VEHICLES.read(p),
+            lineVehicleModes = Prefs.LINE_VEHICLE_MODES.read(p),
+            lineVehiclesZoom = Prefs.LINE_VEHICLES_ZOOM.read(p),
             placeOrder = Prefs.PLACE_ORDER.read(p),
             placeHidden = Prefs.PLACE_HIDDEN.read(p),
             primaryLines = Prefs.PRIMARY_LINES.read(p),
